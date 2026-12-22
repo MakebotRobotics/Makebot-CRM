@@ -1,0 +1,15 @@
+error-log.txt
+run-log.txt
+run-backend.bat
+*.log
+
+
+
+.env
+.env.*
+!.env.example
+
+
+/target/
+**/target/
+

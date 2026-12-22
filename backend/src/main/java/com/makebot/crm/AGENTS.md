@@ -1,0 +1,68 @@
+# Makebot CRM - instructions for the coding agent
+
+## About the user
+The user is a BEGINNER. Explain every step in very simple language (Marathi/Hinglish is fine).
+Give exact file paths and exact commands for Windows Command Prompt (cmd), not Linux.
+Never leave incomplete code, missing imports or "TODO" placeholders.
+Work ONE phase at a time. Finish, run and verify a phase before starting the next.
+
+## Project
+Makebot CRM: contact management + Gmail email communication platform for
+Students, Schools, Mentors, Centres (more entity types may be added later).
+
+## Stack
+- Backend: Java 21, Spring Boot 3.5.x (see backend/pom.xml), Spring Security, Spring Data JPA/Hibernate,
+  PostgreSQL 16, Flyway, springdoc-openapi (Swagger), Apache POI, Gmail API + Google OAuth2, Maven.
+- Frontend (later): Angular + TypeScript + Angular Material + SCSS.
+- Modular monolith, feature-based packages under com.makebot.crm
+  (auth, user, contact, student, school, mentor, centre, communication, emailaccount, emailcampaign,
+  emailtemplate, dataimport, dataexport, audit, security, config, common).
+- Layers: Controller -> Service -> Repository, DTOs (Java records) for API, global exception handling
+  (common/exception/GlobalExceptionHandler returns ApiError JSON), validation, correct HTTP codes.
+
+## Folder layout
+makebot-crm/
+  docker-compose.yml          (PostgreSQL 16: db makebot_crm, user postgres, password postgres, port 5432)
+  docs/er-diagram.md
+  backend/pom.xml
+  backend/src/main/java/com/makebot/crm/...
+  backend/src/main/resources/application.yml
+  backend/src/main/resources/db/migration/V1..V5 *.sql   (Flyway)
+  frontend/                   (Angular, created in Phase 6)
+
+## Database rules (IMPORTANT)
+- Schema is owned by Flyway. NEVER edit V1-V5 migrations. Add new ones as V6__..., V7__...
+- Hibernate runs with ddl-auto=validate. Entities must match the schema exactly.
+- Class-table inheritance: `contacts` (shared fields) + subtype tables students/schools/mentors/centres,
+  where contact_id is both PK and FK, with composite FK (contact_id, contact_type).
+- Records are ARCHIVED (status + archived_at), never hard-deleted. audit_logs is append-only
+  (users are disabled, never deleted).
+- Optimistic locking with a `version` column. Timestamps are timestamptz, stored in UTC.
+- email_recipients is the email queue (statuses PENDING, PROCESSING, SENT, FAILED, CANCELLED).
+  Claim jobs with SELECT ... FOR UPDATE SKIP LOCKED. UNIQUE(campaign_id, lower(to_email)) prevents duplicates.
+  Each recipient has its own Message-ID header; before retrying a stuck PROCESSING job, check Gmail for it.
+- Gmail: scope gmail.send (+ openid email) only. Refresh tokens encrypted with AES-256-GCM, key from
+  environment variable, never committed, never logged. Never store Gmail passwords.
+
+## Business decisions already made
+- Student email is optional. A campaign chooses recipient target PRIMARY, PARENT or BOTH.
+- Parent details are 3 fields on the student. A student can have many centres, at most one primary.
+- School contact persons live in school_contact_persons. Centre manager is free text.
+- One campaign targets one entity type. Drafts are stored in the app (campaign status DRAFT).
+- Roles: ADMIN (everything), STAFF (add/edit/search/import/export/send email), VIEWER (read-only).
+- No bounce/reply tracking. Unsubscribe link + suppression list (email_preferences) are required.
+
+## Known local issue
+Windows reports timezone Asia/Calcutta and PostgreSQL rejects it.
+MakebotCrmApplication.main must call TimeZone.setDefault(TimeZone.getTimeZone("UTC")) before SpringApplication.run.
+
+## Roadmap
+1 Architecture (done) | 2 DB schema (done) | 3 Backend setup (finishing) | 4 Auth + security |
+5 Entity CRUD APIs | 6 Angular setup + layout | 7 Dynamic forms + directory | 8 Profile pages |
+9 Gmail OAuth + send-one-email spike | 10 Excel import/export | 11 Composer + templates |
+12 Bulk campaigns + queue worker | 13 Tests, Docker deployment.
+
+## How to answer after every phase
+1) What was built, 2) files created/changed with full paths, 3) commands to run (Windows cmd),
+4) how to test it (URLs / expected output), 5) what the next phase is.
+Run `mvn -q -DskipTests compile` (and tests) yourself and fix errors before reporting success.
