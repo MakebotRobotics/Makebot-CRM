@@ -7,13 +7,18 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ApiError> validation(MethodArgumentNotValidException ex, HttpServletRequest request) {
         List<String> details = ex.getBindingResult().getFieldErrors().stream()
@@ -26,6 +31,11 @@ public class GlobalExceptionHandler {
         return response(HttpStatus.BAD_REQUEST, ex.getMessage(), request, List.of());
     }
 
+    @ExceptionHandler(PropertyReferenceException.class)
+    ResponseEntity<ApiError> invalidSort(PropertyReferenceException ex, HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "Invalid sort field", request, List.of());
+    }
+
     @ExceptionHandler(AuthenticationException.class)
     ResponseEntity<ApiError> authentication(AuthenticationException ex, HttpServletRequest request) {
         return response(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Authentication is required", request, List.of());
@@ -36,8 +46,35 @@ public class GlobalExceptionHandler {
         return response(HttpStatus.FORBIDDEN, "FORBIDDEN", "You do not have permission to access this resource", request, List.of());
     }
 
+    @ExceptionHandler(ResourceNotFoundException.class)
+    ResponseEntity<ApiError> notFound(ResourceNotFoundException ex, HttpServletRequest request) {
+        return response(HttpStatus.NOT_FOUND, "NOT_FOUND", ex.getMessage(), request, List.of());
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    ResponseEntity<ApiError> concurrent(ObjectOptimisticLockingFailureException ex, HttpServletRequest request) {
+        return response(HttpStatus.CONFLICT, "CONCURRENT_MODIFICATION", "The record was changed by another user", request, List.of());
+    }
+
+    @ExceptionHandler(ConcurrentModificationAppException.class)
+    ResponseEntity<ApiError> stale(ConcurrentModificationAppException ex, HttpServletRequest request) {
+        return response(HttpStatus.CONFLICT, "CONCURRENT_MODIFICATION", ex.getMessage(), request, List.of());
+    }
+
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    ResponseEntity<ApiError> integrity(org.springframework.dao.DataIntegrityViolationException ex, HttpServletRequest request) {
+        return response(HttpStatus.CONFLICT, "DUPLICATE", "A record with the same name and city already exists", request, List.of());
+    }
+
+    @ExceptionHandler(DuplicateException.class)
+    ResponseEntity<ApiError> duplicate(DuplicateException ex, HttpServletRequest request) {
+        return response(HttpStatus.CONFLICT, "DUPLICATE", ex.getMessage(), request,
+                ex.getExistingId() == null ? List.of() : List.of("existingRecordId=" + ex.getExistingId()));
+    }
+
     @ExceptionHandler(Exception.class)
     ResponseEntity<ApiError> general(Exception ex, HttpServletRequest request) {
+        log.error("Unexpected error on {} {}", request.getMethod(), request.getRequestURI(), ex);
         return response(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected server error", request, List.of());
     }
 

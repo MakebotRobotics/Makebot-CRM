@@ -2,9 +2,9 @@ spring:
   application:
     name: makebot-crm
   datasource:
-    url: jdbc:postgresql://localhost:5432/makebot_crm
+    url: jdbc:postgresql://localhost:5433/makebot_crm
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD}
+    password: ${POSTGRES_PASSWORD}
   jpa:
     open-in-view: false
     hibernate:
