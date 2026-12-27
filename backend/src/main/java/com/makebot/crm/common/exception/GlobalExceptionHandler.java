@@ -11,6 +11,7 @@ import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.slf4j.Logger;
@@ -34,6 +35,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(PropertyReferenceException.class)
     ResponseEntity<ApiError> invalidSort(PropertyReferenceException ex, HttpServletRequest request) {
         return response(HttpStatus.BAD_REQUEST, "Invalid sort field", request, List.of());
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ApiError> unreadable(HttpMessageNotReadableException ex, HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "Invalid request body", request, List.of());
     }
 
     @ExceptionHandler(AuthenticationException.class)
@@ -70,6 +76,11 @@ public class GlobalExceptionHandler {
     ResponseEntity<ApiError> duplicate(DuplicateException ex, HttpServletRequest request) {
         return response(HttpStatus.CONFLICT, "DUPLICATE", ex.getMessage(), request,
                 ex.getExistingId() == null ? List.of() : List.of("existingRecordId=" + ex.getExistingId()));
+    }
+
+    @ExceptionHandler(BusinessRuleException.class)
+    ResponseEntity<ApiError> businessRule(BusinessRuleException ex, HttpServletRequest request) {
+        return response(HttpStatus.UNPROCESSABLE_ENTITY, "BUSINESS_RULE", ex.getMessage(), request, List.of());
     }
 
     @ExceptionHandler(Exception.class)

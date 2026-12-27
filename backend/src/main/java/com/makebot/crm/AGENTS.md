@@ -66,3 +66,12 @@ MakebotCrmApplication.main must call TimeZone.setDefault(TimeZone.getTimeZone("U
 1) What was built, 2) files created/changed with full paths, 3) commands to run (Windows cmd),
 4) how to test it (URLs / expected output), 5) what the next phase is.
 Run `mvn -q -DskipTests compile` (and tests) yourself and fix errors before reporting success.
+
+- Phase 5A DONE and verified in Swagger: schools and centres (create, duplicate 409, list/search/filter, edit with version, archive/restore, permissions).
+- Local PostgreSQL runs on host port 5433 (docker-compose maps 5433:5432). Run the app with SPRING_DATASOURCE_URL/USERNAME/PASSWORD.
+- Maven: C:\apache-maven\apache-maven-3.10.3\bin\mvn.cmd. Always run "mvn clean test" before saying a task is done.
+- LESSONS: every injected class needs a Spring stereotype (@Service/@Component/@RestController); every feature needs at least one
+  full-context integration test (Testcontainers + MockMvc) so startup bugs are caught by tests, not by me; unexpected exceptions
+  must be logged with a stack trace; all errors use the same ApiError JSON; Swagger pre-fills junk ("string", ["string"]) so
+  invalid input (bad sort, bad enum) must return 400, never 500.
+- NEXT: cleanup prompt (sort validation, uniform error JSON), then Phase 5B Mentors, 5C Students, 5D directory/search/lookups.
