@@ -1,0 +1,168 @@
+/* You can add global styles to this file, and also import other style files */
+@use '@angular/material' as mat;
+html {
+  @include mat.theme(
+    (
+      color: mat.$azure-palette,
+      typography: Arial,
+      density: 0,
+    )
+  );
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    16px/1.5 Arial,
+    sans-serif;
+  color: #192d48;
+  background: #f5f7fb;
+}
+mat-sidenav-container {
+  height: 100dvh;
+}
+mat-sidenav.mat-drawer {
+  width: 235px;
+  background: #11263f;
+  color: white;
+  border: 0;
+  border-radius: 0;
+}
+.brand,
+.wordmark {
+  font-size: 23px;
+  font-weight: 750;
+  letter-spacing: -1px;
+}
+.brand {
+  padding: 28px 22px;
+}
+.brand small {
+  color: #95c4ff;
+  font-size: 13px;
+  letter-spacing: 1px;
+}
+nav {
+  display: grid;
+  gap: 4px;
+  padding: 0 12px;
+}
+nav a {
+  padding: 10px 14px;
+  color: #cdd9e8;
+  text-decoration: none;
+  border-radius: 7px;
+}
+nav .current,
+nav a:hover {
+  background: #25456d;
+  color: white;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px clamp(14px, 4vw, 48px);
+  background: white;
+  border-bottom: 1px solid #dce3ed;
+}
+.spacer {
+  flex: 1;
+}
+header .mobile {
+  display: none;
+}
+main {
+  padding: clamp(18px, 4vw, 48px);
+  max-width: 1440px;
+  margin: auto;
+}
+h1,
+h2,
+p {
+  margin-top: 0;
+}
+h1 {
+  letter-spacing: -1px;
+  font-size: 32px;
+  margin-bottom: 14px;
+}
+h2 {
+  font-size: 19px;
+}
+.actions,
+.stats,
+.details {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+.details {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  align-items: start;
+}
+.card {
+  background: white;
+  border: 1px solid #dbe3ed;
+  border-radius: 14px;
+  padding: 24px;
+}
+.stat {
+  border-top: 3px solid #4385da;
+}
+.stat strong {
+  display: block;
+  font-size: 34px;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid #e6ebf2;
+}
+.row small {
+  display: block;
+}
+.row small,
+time,
+.muted,
+.stat span {
+  color: #53677f;
+}
+.login {
+  min-height: 100dvh;
+  max-width: none;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(120deg, #10263f 0%, #1d4167 48%, #eef4fa 48%);
+}
+.login form {
+  width: min(100%, 410px);
+  display: grid;
+  gap: 12px;
+  padding: clamp(24px, 5vw, 44px);
+}
+.wordmark {
+  color: #215ba1;
+  font-size: 17px;
+}
+@media (max-width: 760px) {
+  header .mobile {
+    display: inline-flex;
+  }
+  .stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .details {
+    grid-template-columns: 1fr;
+  }
+}

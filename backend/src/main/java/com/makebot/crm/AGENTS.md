@@ -75,3 +75,22 @@ Run `mvn -q -DskipTests compile` (and tests) yourself and fix errors before repo
   must be logged with a stack trace; all errors use the same ApiError JSON; Swagger pre-fills junk ("string", ["string"]) so
   invalid input (bad sort, bad enum) must return 400, never 500.
 - NEXT: cleanup prompt (sort validation, uniform error JSON), then Phase 5B Mentors, 5C Students, 5D directory/search/lookups.
+
+## Phase 6: run the app locally (Windows cmd)
+Start Docker Desktop. In the first cmd window, keep your existing JWT_SECRET and admin environment settings.
+```cmd
+cd /d C:\makebot-crm
+docker compose up -d
+cd backend
+set SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5433/makebot_crm
+set SPRING_DATASOURCE_USERNAME=postgres
+C:\apache-maven\apache-maven-3.10.3\bin\mvn.cmd spring-boot:run
+```
+In a second cmd window:
+```cmd
+cd /d C:\makebot-crm\frontend
+set NODE_USE_SYSTEM_CA=1
+npm install
+npm start
+```
+Open http://localhost:4200. Angular forwards /api requests to port 8080.

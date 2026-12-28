@@ -13,3 +13,5 @@ run-backend.bat
 /target/
 **/target/
 
+
+**/node_modules/
