@@ -51,6 +51,12 @@ public class MentorService {
         return new PageResponse<>(page.getContent().stream().map(mapper::toResponse).toList(),
                 page.getNumber(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
+    public List<Long> matchingIds(String q, String city, String specialisation, Long schoolId, Long centreId,
+                                  ContactStatus status, int max) {
+        return mentors.findAll(MentorSpecifications.filter(q, city, specialisation, schoolId, centreId, status),
+                org.springframework.data.domain.PageRequest.of(0, max, org.springframework.data.domain.Sort.by("id").ascending()))
+                .stream().map(Mentor::getId).toList();
+    }
 
     public Mentor get(Long id) {
         return mentors.findById(id).orElseThrow(() -> new ResourceNotFoundException("Mentor not found: " + id));

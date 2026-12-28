@@ -22,24 +22,24 @@ public class GlobalExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ApiError> validation(MethodArgumentNotValidException ex, HttpServletRequest request) {
-        List<String> details = ex.getBindingResult().getFieldErrors().stream()
-                .map(FieldError::getField).toList();
-        return response(HttpStatus.BAD_REQUEST, "Validation failed", request, details);
+        List<ApiError.FieldErrorItem> fieldErrors = ex.getBindingResult().getFieldErrors().stream()
+                .map(error -> new ApiError.FieldErrorItem(error.getField(), error.getDefaultMessage())).toList();
+        return response(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "Validation failed", request, fieldErrors);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<ApiError> badRequest(IllegalArgumentException ex, HttpServletRequest request) {
-        return response(HttpStatus.BAD_REQUEST, ex.getMessage(), request, List.of());
+        return response(HttpStatus.BAD_REQUEST, "BAD_REQUEST", ex.getMessage(), request, List.of());
     }
 
     @ExceptionHandler(PropertyReferenceException.class)
     ResponseEntity<ApiError> invalidSort(PropertyReferenceException ex, HttpServletRequest request) {
-        return response(HttpStatus.BAD_REQUEST, "Invalid sort field", request, List.of());
+        return response(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Invalid sort field", request, List.of());
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ApiError> unreadable(HttpMessageNotReadableException ex, HttpServletRequest request) {
-        return response(HttpStatus.BAD_REQUEST, "Invalid request body", request, List.of());
+        return response(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Invalid request body", request, List.of());
     }
 
     @ExceptionHandler(AuthenticationException.class)
@@ -75,7 +75,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DuplicateException.class)
     ResponseEntity<ApiError> duplicate(DuplicateException ex, HttpServletRequest request) {
         return response(HttpStatus.CONFLICT, "DUPLICATE", ex.getMessage(), request,
-                ex.getExistingId() == null ? List.of() : List.of("existingRecordId=" + ex.getExistingId()));
+                ex.getExistingId() == null ? List.of() : List.of(
+                        new ApiError.FieldErrorItem("existingRecordId", String.valueOf(ex.getExistingId()))));
     }
 
     @ExceptionHandler(BusinessRuleException.class)
@@ -90,13 +91,13 @@ public class GlobalExceptionHandler {
     }
 
     private ResponseEntity<ApiError> response(HttpStatus status, String message, HttpServletRequest request,
-                                               List<String> details) {
-        return response(status, status.getReasonPhrase(), message, request, details);
+                                               List<ApiError.FieldErrorItem> fieldErrors) {
+        return response(status, status.getReasonPhrase().toUpperCase().replace(' ', '_'), message, request, fieldErrors);
     }
 
     private ResponseEntity<ApiError> response(HttpStatus status, String code, String message,
-                                               HttpServletRequest request, List<String> details) {
+                                               HttpServletRequest request, List<ApiError.FieldErrorItem> fieldErrors) {
         return ResponseEntity.status(status).body(new ApiError(Instant.now(), status.value(),
-                code, message, request.getRequestURI(), details));
+                code, message, request.getRequestURI(), fieldErrors));
     }
 }

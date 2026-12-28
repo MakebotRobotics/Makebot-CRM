@@ -6,13 +6,14 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
 public final class MentorDtos {
     private MentorDtos() {}
-    public record Create(
+    @Schema(name = "MentorCreateRequest") public record Create(
             @NotBlank @Size(max = 100) String firstName,
             @Size(max = 100) String lastName,
             @NotBlank @Email @Size(max = 255) String email,
@@ -25,7 +26,7 @@ public final class MentorDtos {
             List<Long> schoolIds,
             List<Long> centreIds) {}
 
-    public record Update(
+    @Schema(name = "MentorUpdateRequest") public record Update(
             @NotBlank @Size(max = 100) String firstName,
             @Size(max = 100) String lastName,
             @NotBlank @Email @Size(max = 255) String email,
@@ -39,7 +40,7 @@ public final class MentorDtos {
 
     public record LinkRequest(@Size(max = 100) String role, LocalDate since) {}
     public record Summary(Long id, String name) {}
-    public record Response(Long id, String firstName, String lastName, String email, String phone,
+    @Schema(name = "MentorResponse") public record Response(Long id, String firstName, String lastName, String email, String phone,
                            String designation, String specialisation, BigDecimal experienceYears,
                            String city, String notes, ContactStatus status, Long version,
                            List<Summary> schools, List<Summary> centres) {}

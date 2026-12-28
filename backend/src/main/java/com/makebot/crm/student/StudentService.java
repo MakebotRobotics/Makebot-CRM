@@ -39,6 +39,12 @@ public class StudentService {
         Page<Student> page=students.findAll(StudentSpecifications.filter(q,schoolId,centreId,city,grade,gender,status),pageable);
         return new PageResponse<>(page.getContent().stream().map(s->response(s,List.of())).toList(),page.getNumber(),page.getSize(),page.getTotalElements(),page.getTotalPages());
     }
+    public List<Long> matchingIds(String q, Long schoolId, Long centreId, String city, String grade,
+                                  StudentGender gender, ContactStatus status, int max) {
+        return students.findAll(StudentSpecifications.filter(q, schoolId, centreId, city, grade, gender, status),
+                org.springframework.data.domain.PageRequest.of(0, max, org.springframework.data.domain.Sort.by("id").ascending()))
+                .stream().map(Student::getId).toList();
+    }
     public Student get(Long id) { return students.findById(id).orElseThrow(()->new ResourceNotFoundException("Student not found: "+id)); }
     @Transactional(readOnly = true) public StudentDtos.Response response(Long id) { return response(get(id),List.of()); }
     @Transactional public StudentDtos.Response create(StudentDtos.Create r, Authentication auth, HttpServletRequest req) {

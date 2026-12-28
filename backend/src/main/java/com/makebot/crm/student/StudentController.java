@@ -2,16 +2,15 @@ package com.makebot.crm.student;
 
 import com.makebot.crm.contact.ContactStatus;
 import com.makebot.crm.contact.PageResponse;
+import com.makebot.crm.common.web.PageableSupport;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.Map;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -44,7 +43,10 @@ public class StudentController {
             @RequestParam(required = false) String city, @RequestParam(required = false) String grade,
             @RequestParam(required = false) StudentGender gender,
             @RequestParam(defaultValue = "ACTIVE") ContactStatus status,
-            @PageableDefault(size = 20, sort = "displayName", direction = Sort.Direction.ASC) Pageable pageable) {
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
+            @Parameter(description = "Sort field and direction", example = "name,asc")
+            @RequestParam(required = false) String sort) {
+        Pageable pageable = PageableSupport.create(page, size, sort, java.util.Set.of("name", "displayName", "city", "createdAt", "email"));
         return service.list(q, schoolId, centreId, city, grade, gender, status, pageable);
     }
 

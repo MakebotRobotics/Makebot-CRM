@@ -3,6 +3,7 @@ package com.makebot.crm.common.exception;
 import java.time.Instant;
 import java.util.List;
 
-public record ApiError(Instant timestamp, int status, String error, String message,
-                       String path, List<String> details) {
+public record ApiError(Instant timestamp, int status, String code, String message,
+                       String path, List<FieldErrorItem> fieldErrors) {
+    public record FieldErrorItem(String field, String message) {}
 }

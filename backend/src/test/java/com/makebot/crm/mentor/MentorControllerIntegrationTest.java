@@ -141,7 +141,7 @@ class MentorControllerIntegrationTest {
         mvc.perform(post("/api/v1/schools/" + schoolId + "/archive").header("Authorization", "Bearer " + token)).andExpect(status().isOk());
         mvc.perform(put("/api/v1/mentors/" + mentorId + "/schools/" + schoolId).header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.error").value("BUSINESS_RULE"));
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("BUSINESS_RULE"));
     }
 
     @Test
@@ -164,7 +164,7 @@ class MentorControllerIntegrationTest {
         String update = "{\"firstName\":\"Riya\",\"lastName\":\"Sharma\",\"email\":\"version@example.com\",\"version\":999}";
         mvc.perform(put("/api/v1/mentors/" + id).header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content(update))
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("CONCURRENT_MODIFICATION"));
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONCURRENT_MODIFICATION"));
     }
 
     @Test
