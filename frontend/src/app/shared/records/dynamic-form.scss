@@ -1,0 +1,66 @@
+fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 5px;
+  color: #243a55;
+}
+input,
+textarea,
+select {
+  box-sizing: border-box;
+  width: 100%;
+  background: white;
+  color: #192d48;
+  border: 1px solid #adbbcd;
+  border-radius: 8px;
+  font: inherit;
+  padding: 12px;
+}
+:is(input, textarea, select):focus {
+  outline: 2px solid #1967cb;
+}
+.ng-invalid.ng-touched {
+  border-color: #af2435;
+}
+.wide {
+  grid-column: 1/-1;
+}
+.lookup,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+app-school-typeahead {
+  flex: 1;
+  min-width: 180px;
+}
+small {
+  color: #af2435;
+}
+p {
+  padding: 12px;
+  background: #fff3db;
+  color: #784500;
+  border-radius: 8px;
+}
+footer {
+  margin-top: 20px;
+  justify-content: flex-end;
+}
+@media (max-width: 620px) {
+  fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

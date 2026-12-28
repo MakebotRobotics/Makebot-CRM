@@ -88,8 +88,8 @@ public class DirectoryService {
         ContactStatus status = enumValue(f, "status", ContactStatus.class, ContactStatus.ACTIVE);
         String q = stringValue(f, "q");
         List<Long> ids = switch (type.toLowerCase(Locale.ROOT)) {
-            case "schools" -> schools.matchingIds(q, stringValue(f, "city"), stringValue(f, "state"), status, MAX_IDS + 1);
-            case "centres" -> centres.matchingIds(q, stringValue(f, "city"), stringValue(f, "state"), status, MAX_IDS + 1);
+            case "schools" -> schools.matchingIds(q, stringValue(f, "city"), stringValue(f, "state"), stringValue(f, "board"), status, MAX_IDS + 1);
+            case "centres" -> centres.matchingIds(q, stringValue(f, "city"), stringValue(f, "state"), stringValue(f, "centreType"), status, MAX_IDS + 1);
             case "mentors" -> mentors.matchingIds(q, stringValue(f, "city"), stringValue(f, "specialisation"), longValue(f, "schoolId"), longValue(f, "centreId"), status, MAX_IDS + 1);
             case "students" -> students.matchingIds(q, longValue(f, "schoolId"), longValue(f, "centreId"), stringValue(f, "city"), stringValue(f, "grade"), enumValue(f, "gender", StudentGender.class, null), status, MAX_IDS + 1);
             default -> throw new IllegalArgumentException("Unknown directory type: " + type);

@@ -1,0 +1,74 @@
+<form [formGroup]="form()" (ngSubmit)="save()" novalidate>
+  <fieldset [disabled]="saving()">
+    @for (key of keys(); track key) {
+      <div [class.wide]="key === 'notes' || key === 'address' || key === 'schoolId'">
+        <label [attr.for]="key"
+          >{{ labels[key] }} {{ key === 'name' || key === 'firstName' ? '*' : '' }}</label
+        >
+        @switch (key) {
+          @case ('schoolId') {
+            <div class="lookup">
+              <app-school-typeahead (selected)="selectSchool($event)" /><button
+                mat-stroked-button
+                type="button"
+                (click)="newSchool()"
+              >
+                New School
+              </button>
+            </div>
+          }
+          @case ('gender') {
+            <select [id]="key" [formControlName]="key">
+              <option [ngValue]="null">Not specified</option>
+              @for (g of genders; track g) {
+                <option [value]="g">
+                  {{
+                    g === 'PREFER_NOT_TO_SAY'
+                      ? 'Prefer not to say'
+                      : g[0] + g.slice(1).toLowerCase()
+                  }}
+                </option>
+              }
+            </select>
+          }
+          @case ('notes') {
+            <textarea rows="3" [id]="key" [formControlName]="key"></textarea>
+          }
+          @default {
+            <input
+              [id]="key"
+              [formControlName]="key"
+              [type]="
+                key === 'dateOfBirth'
+                  ? 'date'
+                  : key === 'email' || key === 'parentEmail'
+                    ? 'email'
+                    : key === 'website'
+                      ? 'url'
+                      : 'text'
+              "
+              [attr.inputmode]="key === 'pinCode' ? 'numeric' : null"
+              (blur)="form().get(key)?.markAsTouched()"
+            />
+          }
+        }
+        @if (message(key); as error) {
+          <small role="alert">{{ error }}</small>
+        }
+      </div>
+    }
+  </fieldset>
+  @if (warning(); as w) {
+    <p role="alert">
+      {{ w.message }}
+      @if (w.id) {
+        <button type="button" mat-button (click)="view(w.id)">View existing {{ kind() }}</button>
+      }
+    </p>
+  }
+  <footer>
+    <button mat-flat-button type="submit" [disabled]="form().invalid || saving()">
+      {{ saving() ? 'Saving…' : 'Save ' + kind() }}
+    </button>
+  </footer>
+</form>

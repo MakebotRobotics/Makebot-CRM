@@ -6,6 +6,14 @@ import org.springframework.data.jpa.domain.Specification;
 
 public final class ContactSpecifications {
     private ContactSpecifications() {}
+
+    public static <T extends Contact> Specification<T> matchesText(String attribute, String value) {
+        return (root, query, cb) -> {
+            if (value == null || value.isBlank()) return cb.conjunction();
+            return cb.equal(cb.lower(root.get(attribute)), value.trim().toLowerCase(java.util.Locale.ROOT));
+        };
+    }
+
     public static <T extends Contact> Specification<T> filter(String q, String city, String state, ContactStatus status) {
         return (root, query, cb) -> {
             var predicates = new ArrayList<Predicate>();

@@ -114,6 +114,47 @@ class DirectoryControllerIntegrationTest {
         mvc.perform(post("/api/v1/schools/" + id + "/archive").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
     }
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+            "schools, board, CBSE, ICSE",
+            "centres, centreType, Robotics, Language"
+    })
+    void listAndDirectoryApplyTheSameFilter(String type, String field, String match, String other) throws Exception {
+        String bearer = "Bearer " + adminToken();
+        String path = "/api/v1/" + type;
+        long expectedId = createRecord(path, bearer, "Greenwood", "Mumbai", field, match);
+        createRecord(path, bearer, "Hillview", "Mumbai", field, other);
+        createRecord(path, bearer, "Lakeside", "Pune", field, match);
+
+        String value = " " + match.toLowerCase(java.util.Locale.ROOT) + " ";
+        mvc.perform(get(path).header("Authorization", bearer)
+                        .param("city", "Mumbai").param(field, value).param("size", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].id").value((int) expectedId));
+
+        var filters = java.util.Map.of("city", "Mumbai", field, value);
+        mvc.perform(post("/api/v1/directory/{type}/ids", type).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(java.util.Map.of("filters", filters))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(1))
+                .andExpect(jsonPath("$.ids[0]").value((int) expectedId));
+
+        mvc.perform(get(path).header("Authorization", bearer).param(field, " "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(3));
+    }
+
+    private long createRecord(String path, String bearer, String name, String city,
+                              String field, String value) throws Exception {
+        var body = java.util.Map.of("name", name, "city", city, field, value);
+        var response = mvc.perform(post(path).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(body)))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        return objectMapper.readTree(response.getContentAsString()).get("id").asLong();
+    }
+
     private String adminToken() throws Exception { return loginToken("admin@example.com", "AdminPass123!"); }
     private String loginToken(String email, String password) throws Exception {
         String body = objectMapper.writeValueAsString(java.util.Map.of("email", email, "password", password));
