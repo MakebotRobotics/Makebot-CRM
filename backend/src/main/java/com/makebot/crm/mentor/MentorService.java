@@ -173,9 +173,9 @@ public class MentorService {
     }
     private MentorDtos.Response detailed(Mentor mentor) {
         List<MentorDtos.Summary> linkedSchools = schoolLinks.findByMentorId(mentor.getId()).stream()
-                .map(x -> new MentorDtos.Summary(x.getSchool().getId(), x.getSchool().getDisplayName())).toList();
+                .map(x -> new MentorDtos.Summary(x.getSchool().getId(), x.getSchool().getDisplayName(),x.getRole(),x.getSince())).toList();
         List<MentorDtos.Summary> linkedCentres = centreLinks.findByMentorId(mentor.getId()).stream()
-                .map(x -> new MentorDtos.Summary(x.getCentre().getId(), x.getCentre().getDisplayName())).toList();
+                .map(x -> new MentorDtos.Summary(x.getCentre().getId(), x.getCentre().getDisplayName(),x.getRole(),x.getSince())).toList();
         return mapper.toResponse(mentor, linkedSchools, linkedCentres);
     }
     private void checkDuplicate(String email) { mentors.findActiveByEmail(email, ContactStatus.ACTIVE).ifPresent(x -> { throw new DuplicateException(x.getId()); }); }

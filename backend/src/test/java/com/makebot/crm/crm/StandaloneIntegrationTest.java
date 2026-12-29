@@ -78,6 +78,31 @@ class StandaloneIntegrationTest {
         call("POST",path+"/restore",null).andExpect(status().isOk());
     }
 
+    @Test void timelineTasksAndAtomicBulk() throws Exception {
+        long user=users.findByEmailIgnoreCase("admin@example.com").orElseThrow().getId();
+        var ids=new java.util.ArrayList<Long>();
+        for(int i=0;i<20;i++)ids.add(createId("students",Map.of("firstName","Asha "+i)));
+        long id=ids.getFirst();
+        String path="contacts/"+id;
+        createId(path+"/activities",Map.of("activityType","NOTE","summary","Term meeting"));
+        call("GET",path+"/activities",null).andExpect(jsonPath("$[0].summary").value("Term meeting"));
+        long task=createId("tasks",Map.of("contactId",id,"assignedTo",user,"title","Check enrolment","dueDate","2020-01-02"));
+        call("GET","tasks?overdue=true",null).andExpect(jsonPath("$[0].overdue").value(true));
+        call("PATCH","tasks/"+task,Map.of("status","COMPLETED","version",0)).andExpect(jsonPath("$.completedAt").exists());
+        long tag=createId("tags",Map.of("name","Robotics"));
+        call("PATCH",path+"/crm",Map.of("version",0,"stage","CONTACTED","tagIds",java.util.List.of(tag))).andExpect(jsonPath("$.tags[0].id").value(tag));
+        String bulk="directory/students/bulk-update";
+        call("POST",bulk,Map.of("ids",ids,"assignedToUserId",user)).andExpect(jsonPath("$.count").value(20));
+        org.junit.jupiter.api.Assertions.assertEquals(20,jdbc.queryForObject("select count(*) from audit_logs where action='BULK_UPDATE'",Integer.class));
+        ids.add(1000L);
+        call("POST",bulk,Map.of("ids",ids,"stage","DEMO_SCHEDULED")).andExpect(status().isUnprocessableEntity());
+        call("GET",path+"/crm",null).andExpect(jsonPath("$.stage").value("CONTACTED")).andExpect(jsonPath("$.assignedToUserId").value(user));
+        ensureUser("viewer@test.org","Example123!",Role.VIEWER);
+        token="Bearer "+login("viewer@test.org","Example123!");
+        call("GET",path+"/audit",null).andExpect(status().isForbidden());
+        call("POST",bulk,Map.of("ids",ids,"tagId",tag)).andExpect(status().isForbidden());
+    }
+
     private long idOf(String body)throws Exception{return mapper.readTree(body).get("id").asLong();}
     private String adminToken()throws Exception{return login("admin@example.com","AdminPass123!");}
     private String login(String email,String password)throws Exception{String body=mapper.writeValueAsString(Map.of("email",email,"password",password)); JsonNode json=mapper.readTree(mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()); return json.get("accessToken").asText();}
