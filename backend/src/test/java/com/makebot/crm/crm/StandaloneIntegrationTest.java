@@ -103,6 +103,20 @@ class StandaloneIntegrationTest {
         call("POST",bulk,Map.of("ids",ids,"tagId",tag)).andExpect(status().isForbidden());
     }
 
+    @Test void analyticsAndDrillShareCohort()throws Exception{
+        long f=createId("franchisees",Map.of("name","West","city","Mumbai","franchiseTier","MASTER"));
+        long c=createId("centres",Map.of("name","Dadar","city","Mumbai","franchiseeId",f));
+        long s=createId("schools",Map.of("name","Greenwood","city","Mumbai","board","CBSE"));
+        createId("students",Map.of("firstName","Riya","city","Mumbai","schoolId",s,"gradeClass","8","parentPhone","9876543210",
+            "centres",java.util.List.of(Map.of("centreId",c,"primary",true))));
+        createId("students",Map.of("firstName","Ravi","city","Mumbai"));
+        String query="?city=Mumbai&franchiseeId="+f+"&board=CBSE&grade=8";
+        call("GET","dashboard/analytics"+query,null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.kpis.students.active").value(1)).andExpect(jsonPath("$.kpis.franchisees.active").value(1))
+            .andExpect(jsonPath("$.health.phone").value(1)).andExpect(jsonPath("$.kpis.students.sparkline.length()").value(12));
+        call("GET","dashboard/drill/students"+query,null).andExpect(jsonPath("$.totalElements").value(1));
+    }
+
     private long idOf(String body)throws Exception{return mapper.readTree(body).get("id").asLong();}
     private String adminToken()throws Exception{return login("admin@example.com","AdminPass123!");}
     private String login(String email,String password)throws Exception{String body=mapper.writeValueAsString(Map.of("email",email,"password",password)); JsonNode json=mapper.readTree(mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()); return json.get("accessToken").asText();}
