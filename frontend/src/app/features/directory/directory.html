@@ -42,6 +42,7 @@
       [data]="result"
       [state]="state()"
       [admin]="admin"
+      [editable]="role === 'STAFF' || admin"
       [selection]="selection"
       [pending]="pending()"
       (view)="view($event)"

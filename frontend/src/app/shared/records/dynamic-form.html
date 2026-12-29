@@ -1,14 +1,19 @@
 <form [formGroup]="form()" (ngSubmit)="save()" novalidate>
-  <fieldset [disabled]="saving()">
+  <fieldset [disabled]="saving() || archived() || locked()">
     @for (key of keys(); track key) {
       <div [class.wide]="key === 'notes' || key === 'address' || key === 'schoolId'">
         <label [attr.for]="key"
-          >{{ labels[key] }} {{ key === 'name' || key === 'firstName' ? '*' : '' }}</label
+          >{{ key === 'name' && kind() === 'Centre' ? 'Centre name' : labels[key] }}
+          {{
+            key === 'name' || key === 'firstName' || (key === 'email' && kind() === 'Mentor')
+              ? '*'
+              : ''
+          }}</label
         >
         @switch (key) {
           @case ('schoolId') {
             <div class="lookup">
-              <app-school-typeahead (selected)="selectSchool($event)" /><button
+              <app-school-typeahead #schoolPicker (selected)="selectSchool($event)" /><button
                 mat-stroked-button
                 type="button"
                 (click)="newSchool()"
@@ -16,6 +21,15 @@
                 New School
               </button>
             </div>
+          }
+          @case ('experienceYears') {
+            <input
+              id="experienceYears"
+              type="number"
+              min="0"
+              step="0.1"
+              formControlName="experienceYears"
+            />
           }
           @case ('gender') {
             <select [id]="key" [formControlName]="key">
@@ -57,18 +71,70 @@
         }
       </div>
     }
+    @for (group of groups(); track group) {
+      <section class="wide">
+        <h3>{{ group === 'schools' ? 'Schools' : 'Centres' }}</h3>
+        @if (!archived()) {
+          <app-entity-typeahead
+            #picker
+            [entity]="group"
+            (picked)="addLink(group, $event, picker)"
+          />
+        }
+        @for (item of links[group]; track item.id) {
+          <div class="lookup link">
+            <strong>{{ item.name }}</strong>
+            @if (kind() === 'Student') {
+              <label
+                ><input
+                  type="checkbox"
+                  [checked]="item.primary"
+                  (change)="links.primary(item.primary ? null : item.id); changed()"
+                />
+                Primary</label
+              >
+              <label
+                >Joined on<input
+                  type="date"
+                  [value]="item.joinedOn || ''"
+                  (change)="links.joined(item.id, $any($event.target).value); changed()"
+              /></label>
+            }
+            @if (!archived()) {
+              <button type="button" mat-button (click)="links.remove(group, item.id); changed()">
+                Remove
+              </button>
+            }
+          </div>
+        } @empty {
+          <span class="muted">No linked {{ group }}</span>
+        }
+        @if (warning()?.links?.[group]; as problem) {
+          <small role="alert">{{ problem }}</small>
+        }
+      </section>
+    }
   </fieldset>
   @if (warning(); as w) {
     <p role="alert">
       {{ w.message }}
+      @if (w.conflict) {
+        <button type="button" mat-button (click)="reload.emit()">Reload</button>
+      }
       @if (w.id) {
         <button type="button" mat-button (click)="view(w.id)">View existing {{ kind() }}</button>
       }
     </p>
   }
-  <footer>
-    <button mat-flat-button type="submit" [disabled]="form().invalid || saving()">
-      {{ saving() ? 'Saving…' : 'Save ' + kind() }}
-    </button>
-  </footer>
+  @if (!archived()) {
+    <footer>
+      <button
+        mat-flat-button
+        type="submit"
+        [disabled]="form().invalid || saving() || locked() || warning()?.conflict"
+      >
+        {{ saving() ? 'Saving…' : 'Save ' + kind() }}
+      </button>
+    </footer>
+  }
 </form>

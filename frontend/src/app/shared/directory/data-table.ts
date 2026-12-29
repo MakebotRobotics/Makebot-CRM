@@ -104,10 +104,13 @@ export class StatusChip {
               ⋮
             </button>
             <mat-menu #menu="matMenu"
-              ><button mat-menu-item (click)="action.emit(row)">
-                {{ row.status === 'ACTIVE' ? 'Archive' : 'Restore' }}
-              </button></mat-menu
-            >
+              ><a mat-menu-item [routerLink]="['/records', state().type, row.id, 'edit']">Edit</a>
+              @if (admin()) {
+                <button mat-menu-item (click)="action.emit(row)">
+                  {{ row.status === 'ACTIVE' ? 'Archive' : 'Restore' }}
+                </button>
+              }
+            </mat-menu>
           </td></ng-container
         >
         <tr mat-header-row *matHeaderRowDef="keys()"></tr>
@@ -152,6 +155,7 @@ export class DataTable {
   readonly state = input.required<State>();
   readonly data = input.required<Page>();
   readonly admin = input(false);
+  readonly editable = input(false);
   readonly pending = input(false);
   readonly selection = input.required<Selection>();
   readonly sorted = output<Sort>();
@@ -183,7 +187,7 @@ export class DataTable {
   readonly keys = computed(() => [
     'select',
     ...this.columns().map((c) => c.key),
-    ...(this.admin() ? ['actions'] : []),
+    ...(this.editable() || this.admin() ? ['actions'] : []),
   ]);
   readonly selected = computed(
     () => this.data().content.filter((r) => this.selection().has(r.id)).length,

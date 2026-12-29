@@ -7,26 +7,18 @@ import { PageHeader } from '../../shared/components';
   template: ` <app-page-header title="Choose a record type" />
     <div class="choices">
       @for (type of types; track type) {
-        <button
-          [disabled]="busy() || type === 'Mentor' || type === 'Centre'"
-          [attr.aria-pressed]="kind() === type"
-          (click)="choose(type)"
-        >
+        <button [disabled]="busy()" [attr.aria-pressed]="kind() === type" (click)="kind.set(type)">
           {{ type }}
-          <small>{{
-            type === 'Mentor' || type === 'Centre'
-              ? 'Coming next'
-              : kind() === type
-                ? 'Selected'
-                : 'Select'
-          }}</small>
+          <small>{{ kind() === type ? 'Selected' : 'Select' }}</small>
         </button>
       }
     </div>
     <section class="card">
       <h2>{{ kind() }} details</h2>
-      @for (current of [kind()]; track current) {
-        <app-dynamic-form [kind]="current" (savingChange)="busy.set($event)" />
+      @for (current of types; track current) {
+        @if (current === kind()) {
+          <app-dynamic-form [kind]="current" (savingChange)="busy.set($event)" />
+        }
       }
     </section>`,
   styles: [
@@ -78,7 +70,4 @@ export class AddRecord {
   readonly types = ['School', 'Student', 'Mentor', 'Centre'] as const;
   readonly kind = signal<Kind>('School');
   readonly busy = signal(false);
-  choose(type: string) {
-    if (type === 'School' || type === 'Student') this.kind.set(type);
-  }
 }

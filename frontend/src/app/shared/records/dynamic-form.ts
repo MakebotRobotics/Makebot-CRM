@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
-import { FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import {
   MatDialog,
   MatDialogModule,
@@ -20,20 +20,12 @@ import {
 } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { EMPTY, catchError, finalize, switchMap, timer } from 'rxjs';
-import { Kind, School, fields, labels, genders, schoolForm, studentForm, payload } from './forms';
+import { EMPTY, Subject, map, takeUntil, catchError, finalize, switchMap, timer } from 'rxjs';
+import { Kind, School, fields, labels, genders, factories, payload } from './forms';
 import { SchoolTypeahead } from './school-typeahead';
-import { Warning, recordError } from './record-error';
+import { Warning, recordError, duplicateMessage } from './record-error';
 
-interface Saved {
-  id: number;
-  name?: string;
-  firstName?: string;
-  lastName?: string;
-  city: string | null;
-  email?: string;
-  phone?: string;
-}
+import { Saved, Links, Group } from './links';
 function preview(dialog: MatDialog, kind: Kind, id: number) {
   dialog.open(RecordPreview, { data: { kind, id } });
 }
@@ -79,13 +71,25 @@ export class DynamicForm implements OnInit {
   readonly kind = input.required<Kind>();
   readonly savingChange = output<boolean>();
   readonly created = output<Saved>();
-  readonly form = computed<FormGroup>(() =>
-    this.kind() === 'School' ? schoolForm() : studentForm(),
+  readonly existing = input<Saved | null>(null);
+  readonly locked = input(false);
+  readonly reload = output<void>();
+  readonly missing = output<void>();
+  readonly archived = computed(() => this.existing()?.status === 'ARCHIVED');
+  readonly form = computed<FormGroup>(() => factories[this.kind()]());
+  links = new Links();
+  readonly groups = computed<Group[]>(() =>
+    this.kind() === 'Mentor'
+      ? ['schools', 'centres']
+      : this.kind() === 'Student'
+        ? ['centres']
+        : [],
   );
+  private stopHints = new Subject<void>();
   readonly keys = computed(() => fields[this.kind()]);
   readonly labels = labels;
   readonly genders = genders;
-  readonly lookup = viewChild(SchoolTypeahead);
+  readonly lookup = viewChild<SchoolTypeahead>('schoolPicker');
   readonly saving = signal(false);
   readonly warning = signal<Warning | null>(null);
   private http = inject(HttpClient);
@@ -94,44 +98,79 @@ export class DynamicForm implements OnInit {
   private destroy = inject(DestroyRef);
   ngOnInit() {
     const form = this.form();
+    const row = this.existing();
+    if (row) {
+      this.links = new Links(row);
+      form.addControl('version', new FormControl(row.version));
+      for (const key of this.keys()) {
+        const value = key === 'schoolId' ? row.school?.id : Reflect.get(row, key);
+        if (value != null) form.get(key)?.setValue(value);
+      }
+      if (this.archived()) {
+        form.disable();
+        return;
+      }
+    }
     form.valueChanges
       .pipe(
         switchMap(() => {
+          if (this.warning()?.conflict) return EMPTY;
           this.warning.set(null);
-          const { name, city } = form.getRawValue() as { name?: string; city: string };
+          const { name, city, email, firstName } = payload(form);
+          const person = this.kind() === 'Student' || this.kind() === 'Mentor';
           if (
-            !name?.trim() ||
-            !city.trim() ||
             this.saving() ||
-            form.get('name')?.invalid ||
-            form.get('city')?.invalid
+            (person
+              ? !firstName || !email || form.get('email')?.invalid || form.get('firstName')?.invalid
+              : !name || !city || form.get('name')?.invalid || form.get('city')?.invalid)
           )
             return EMPTY;
           return timer(300).pipe(
             switchMap(() =>
-              this.http.post<School[]>('/api/v1/schools/check-duplicates', {
-                name: name.trim(),
-                city: city.trim(),
-              }),
+              this.http.post<Saved[] | { hardMatches: Saved[] }>(
+                this.path() + '/check-duplicates',
+                person ? { firstName, email } : { name, city },
+              ),
             ),
+            takeUntil(this.stopHints),
             catchError(() => EMPTY),
           );
         }),
         takeUntilDestroyed(this.destroy),
       )
-      .subscribe((matches) => {
-        if (matches.length)
+      .subscribe((result) => {
+        const match = (Array.isArray(result) ? result : result.hardMatches).find(
+          (r) => r.id !== row?.id,
+        );
+        if (match)
           this.warning.set({
-            message:
-              'A school with this name already exists in ' +
-              form.controls['city'].value.trim() +
-              '.',
-            id: matches[0].id,
+            id: match.id,
+            message: duplicateMessage(this.kind(), form.get('city')?.value?.trim()),
           });
       });
   }
+  ngAfterViewInit() {
+    const school = this.existing()?.school;
+    if (school) this.lookup()?.search.setValue({ ...school, city: null }, { emitEvent: false });
+  }
+  private path() {
+    return '/api/v1/' + this.kind().toLowerCase() + 's';
+  }
   selectSchool(id: number | null) {
-    this.form().get('schoolId')?.setValue(id);
+    const control = this.form().get('schoolId');
+    if (control && control.value !== id) {
+      control.setValue(id);
+      control.markAsDirty();
+    }
+  }
+  addLink(group: Group, item: School, picker: SchoolTypeahead) {
+    this.links.add(group, item);
+    picker.select(null);
+    this.changed();
+  }
+  changed() {
+    this.form().markAsDirty();
+    if (!this.warning()?.conflict && !this.warning()?.id) this.warning.set(null);
   }
   newSchool() {
     this.dialog
@@ -151,6 +190,7 @@ export class DynamicForm implements OnInit {
     const e = c.errors;
     if (e['server']) return e['server'];
     if (e['maxlength']) return 'Use at most ' + e['maxlength'].requiredLength + ' characters.';
+    if (e['min']) return 'Experience must be zero or more.';
     if (e['email']) return 'Enter a valid email address.';
     if (e['date']) return 'Enter a valid date that is not in the future.';
     if (e['url']) return 'Enter a full URL starting with https:// or http://.';
@@ -158,14 +198,33 @@ export class DynamicForm implements OnInit {
   }
   save() {
     const form = this.form();
-    if (form.invalid || this.saving()) return;
+    if (
+      form.invalid ||
+      this.saving() ||
+      this.locked() ||
+      this.archived() ||
+      this.warning()?.conflict
+    )
+      return;
+    this.stopHints.next();
     const kind = this.kind();
     const dialog = this.dialog;
     this.saving.set(true);
     this.savingChange.emit(true);
     this.warning.set(null);
-    this.http
-      .post<Saved>('/api/v1/' + kind.toLowerCase() + 's', payload(form))
+    const row = this.existing();
+    const url = this.path() + '/' + row?.id;
+    let savedFields = false;
+    const request = row
+      ? this.http.put<Saved>(url, payload(form)).pipe(
+          switchMap((updated) => {
+            savedFields = true;
+            form.get('version')!.setValue(updated.version, { emitEvent: false });
+            return this.links.sync(this.http, url, kind).pipe(map(() => updated));
+          }),
+        )
+      : this.http.post<Saved>(this.path(), { ...payload(form), ...this.links.create(kind) });
+    request
       .pipe(
         finalize(() => {
           this.saving.set(false);
@@ -174,6 +233,12 @@ export class DynamicForm implements OnInit {
       )
       .subscribe({
         next: (r) => {
+          if (row) {
+            form.markAsPristine();
+            this.snack.open(kind + ' updated', 'Dismiss', { duration: 4000 });
+            return;
+          }
+          this.links = new Links();
           const name = r.name || [r.firstName, r.lastName].filter(Boolean).join(' ');
           this.snack
             .open(kind + ' ' + name + ' created', 'View', { duration: 7000 })
@@ -183,7 +248,16 @@ export class DynamicForm implements OnInit {
           this.lookup()?.select(null);
           this.created.emit(r);
         },
-        error: (e) => this.warning.set(recordError(e, form, kind)),
+        error: (e) => {
+          if (e.status === 404 && !savedFields && row) {
+            this.missing.emit();
+            return;
+          }
+          const warning = recordError(e, form, kind);
+          if (savedFields)
+            warning.message = 'Record saved, but not all links were saved. ' + warning.message;
+          this.warning.set(warning);
+        },
       });
   }
 }

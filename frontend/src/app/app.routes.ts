@@ -20,6 +20,20 @@ export const routes: Routes = [
         title: 'Directory · Makebot CRM',
       },
       {
+        path: 'records/:type/:id/edit',
+        canMatch: [
+          (_, segments) =>
+            types.some((t) => t === segments[1]?.path) && /^\d+$/.test(segments[2]?.path),
+        ],
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'STAFF'] },
+        canDeactivate: [
+          (component: import('./features/add/edit').EditRecord) => component.canLeave(),
+        ],
+        loadComponent: () => import('./features/add/edit').then((m) => m.EditRecord),
+        title: 'Edit record · Makebot CRM',
+      },
+      {
         path: 'profile/:type/:id',
         canMatch: [
           (_, segments) =>
