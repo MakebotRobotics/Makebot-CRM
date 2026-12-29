@@ -114,7 +114,29 @@ class StandaloneIntegrationTest {
         call("GET","dashboard/analytics"+query,null).andExpect(status().isOk())
             .andExpect(jsonPath("$.kpis.students.active").value(1)).andExpect(jsonPath("$.kpis.franchisees.active").value(1))
             .andExpect(jsonPath("$.health.phone").value(1)).andExpect(jsonPath("$.kpis.students.sparkline.length()").value(12));
-        call("GET","dashboard/drill/students"+query,null).andExpect(jsonPath("$.totalElements").value(1));
+        call("GET","dashboard/drill/students"+query,null).andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test
+    void dashboardOverviewKeepsItsOwnResponseAndFilters() throws Exception {
+        createId("students", Map.of("firstName", "Riya", "city", "Mumbai"));
+        createId("students", Map.of("firstName", "Ravi", "city", "Pune"));
+        String path = "dashboard/analytics/overview";
+        mvc.perform(get("/api/v1/" + path)).andExpect(status().isUnauthorized());
+
+        call("GET", path, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.kpis.students.activeCount").value(2))
+                .andExpect(jsonPath("$.recentAudit[0].action").exists());
+
+        ensureUser("viewer@test.org", "Example123!", Role.VIEWER);
+        token = "Bearer " + login("viewer@test.org", "Example123!");
+        String today = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString();
+        call("GET", path + "?city=Mumbai&dateFrom=" + today + "&dateTo=" + today, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.kpis.students.activeCount").value(1))
+                .andExpect(jsonPath("$.byCity[0].label").value("Mumbai"))
+                .andExpect(jsonPath("$.recentAudit").isEmpty());
     }
 
     private long idOf(String body)throws Exception{return mapper.readTree(body).get("id").asLong();}

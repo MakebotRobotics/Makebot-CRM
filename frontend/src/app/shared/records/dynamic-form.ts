@@ -21,7 +21,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { EMPTY, Subject, map, takeUntil, catchError, finalize, switchMap, timer } from 'rxjs';
-import { Kind, School, fields, labels, genders, factories, payload } from './forms';
+import { Kind, School, fields, labels, genders, franchiseTiers, factories, payload } from './forms';
 import { SchoolTypeahead } from './school-typeahead';
 import { Warning, recordError, duplicateMessage } from './record-error';
 
@@ -72,6 +72,7 @@ export class DynamicForm implements OnInit {
   readonly savingChange = output<boolean>();
   readonly created = output<Saved>();
   readonly existing = input<Saved | null>(null);
+  readonly initialSchool = input<School | null>(null);
   readonly locked = input(false);
   readonly reload = output<void>();
   readonly missing = output<void>();
@@ -89,7 +90,10 @@ export class DynamicForm implements OnInit {
   readonly keys = computed(() => fields[this.kind()]);
   readonly labels = labels;
   readonly genders = genders;
+  readonly franchiseTiers = franchiseTiers;
   readonly lookup = viewChild<SchoolTypeahead>('schoolPicker');
+  readonly franchiseeLookup = viewChild<SchoolTypeahead>('franchiseePicker');
+  readonly unresolvedFranchisee = signal(false);
   readonly saving = signal(false);
   readonly warning = signal<Warning | null>(null);
   private http = inject(HttpClient);
@@ -99,6 +103,9 @@ export class DynamicForm implements OnInit {
   ngOnInit() {
     const form = this.form();
     const row = this.existing();
+    if (!row && this.initialSchool()) {
+      form.get('schoolId')?.setValue(this.initialSchool()!.id, { emitEvent: false });
+    }
     if (row) {
       this.links = new Links(row);
       form.addControl('version', new FormControl(row.version));
@@ -116,20 +123,29 @@ export class DynamicForm implements OnInit {
         switchMap(() => {
           if (this.warning()?.conflict) return EMPTY;
           this.warning.set(null);
-          const { name, city, email, firstName } = payload(form);
+          const { name, city, email, firstName, franchiseCode } = payload(form);
+          const franchisee = this.kind() === 'Franchisee';
           const person = this.kind() === 'Student' || this.kind() === 'Mentor';
           if (
             this.saving() ||
             (person
               ? !firstName || !email || form.get('email')?.invalid || form.get('firstName')?.invalid
-              : !name || !city || form.get('name')?.invalid || form.get('city')?.invalid)
+              : !name ||
+                (!franchisee && !city) ||
+                form.get('name')?.invalid ||
+                form.get('city')?.invalid ||
+                form.get('franchiseCode')?.invalid)
           )
             return EMPTY;
           return timer(300).pipe(
             switchMap(() =>
               this.http.post<Saved[] | { hardMatches: Saved[] }>(
                 this.path() + '/check-duplicates',
-                person ? { firstName, email } : { name, city },
+                person
+                  ? { firstName, email }
+                  : franchisee
+                    ? { name, city, franchiseCode }
+                    : { name, city },
               ),
             ),
             takeUntil(this.stopHints),
@@ -150,14 +166,24 @@ export class DynamicForm implements OnInit {
       });
   }
   ngAfterViewInit() {
-    const school = this.existing()?.school;
+    const row = this.existing();
+    const school = row ? row.school : this.initialSchool();
     if (school) this.lookup()?.search.setValue({ ...school, city: null }, { emitEvent: false });
+    if (row?.franchiseeId != null) {
+      this.franchiseeLookup()?.search.setValue(
+        { id: row.franchiseeId, name: row.franchiseeName ?? '#' + row.franchiseeId, city: null },
+        { emitEvent: false },
+      );
+    }
   }
   private path() {
     return '/api/v1/' + this.kind().toLowerCase() + 's';
   }
   selectSchool(id: number | null) {
-    const control = this.form().get('schoolId');
+    this.selectRecord('schoolId', id);
+  }
+  selectRecord(key: 'schoolId' | 'franchiseeId', id: number | null) {
+    const control = this.form().get(key);
     if (control && control.value !== id) {
       control.setValue(id);
       control.markAsDirty();
@@ -190,6 +216,7 @@ export class DynamicForm implements OnInit {
     const e = c.errors;
     if (e['server']) return e['server'];
     if (e['maxlength']) return 'Use at most ' + e['maxlength'].requiredLength + ' characters.';
+    if (e['minlength']) return 'Use exactly ' + e['minlength'].requiredLength + ' characters.';
     if (e['min']) return 'Experience must be zero or more.';
     if (e['email']) return 'Enter a valid email address.';
     if (e['date']) return 'Enter a valid date that is not in the future.';
@@ -200,6 +227,7 @@ export class DynamicForm implements OnInit {
     const form = this.form();
     if (
       form.invalid ||
+      this.unresolvedFranchisee() ||
       this.saving() ||
       this.locked() ||
       this.archived() ||
@@ -246,6 +274,7 @@ export class DynamicForm implements OnInit {
             .subscribe(() => preview(dialog, kind, r.id));
           form.reset();
           this.lookup()?.select(null);
+          this.franchiseeLookup()?.select(null);
           this.created.emit(r);
         },
         error: (e) => {

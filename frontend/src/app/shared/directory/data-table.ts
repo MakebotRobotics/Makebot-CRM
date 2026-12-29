@@ -64,7 +64,7 @@ export class StatusChip {
               mat-header-cell
               *matHeaderCellDef
               mat-sort-header
-              [disabled]="!sortable.includes(col.key)"
+              [disabled]="related() || !sortable.includes(col.key)"
             >
               {{ col.label }}
             </th>
@@ -157,7 +157,8 @@ export class DataTable {
   readonly admin = input(false);
   readonly editable = input(false);
   readonly pending = input(false);
-  readonly selection = input.required<Selection>();
+  readonly related = input(false);
+  readonly selection = input(new Selection());
   readonly sorted = output<Sort>();
   readonly paged = output<PageEvent>();
   readonly view = output<Row>();
@@ -166,6 +167,15 @@ export class DataTable {
   readonly sortable = ['name', 'email', 'city'];
   readonly direction = computed(() => (this.state().sort.split(',')[1] || '') as SortDirection);
   readonly columns = computed(() => {
+    if (this.related()) {
+      return [
+        { key: 'name', label: 'Name' },
+        ...(this.state().type === 'students' ? [{ key: 'gradeClass', label: 'Grade' }] : []),
+        ...(this.state().type === 'mentors' ? [{ key: 'designation', label: 'Designation' }] : []),
+        { key: 'city', label: 'City' },
+        { key: 'status', label: 'Status' },
+      ];
+    }
     const extra = {
       students: [
         { key: 'school', label: 'School' },
@@ -173,7 +183,15 @@ export class DataTable {
       ],
       schools: [{ key: 'board', label: 'Board' }],
       mentors: [{ key: 'specialisation', label: 'Specialisation' }],
-      centres: [{ key: 'centreType', label: 'Centre type' }],
+      centres: [
+        { key: 'centreType', label: 'Centre type' },
+        { key: 'franchiseeName', label: 'Franchisee' },
+      ],
+      franchisees: [
+        { key: 'franchiseCode', label: 'Franchise code' },
+        { key: 'territory', label: 'Territory' },
+        { key: 'franchiseTier', label: 'Tier' },
+      ],
     };
     return [
       { key: 'name', label: 'Name' },
@@ -185,7 +203,7 @@ export class DataTable {
     ];
   });
   readonly keys = computed(() => [
-    'select',
+    ...(this.related() ? [] : ['select']),
     ...this.columns().map((c) => c.key),
     ...(this.editable() || this.admin() ? ['actions'] : []),
   ]);

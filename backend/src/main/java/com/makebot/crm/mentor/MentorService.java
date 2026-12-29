@@ -61,6 +61,7 @@ public class MentorService {
         return mentors.findById(id).orElseThrow(() -> new ResourceNotFoundException("Mentor not found: " + id));
     }
 
+    @Transactional(readOnly = true)
     public MentorDtos.Response response(Long id) { return detailed(get(id)); }
 
     @Transactional

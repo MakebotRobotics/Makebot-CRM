@@ -39,7 +39,14 @@ public final class MentorDtos {
             @NotNull Long version) {}
 
     public record LinkRequest(@Size(max = 100) String role, LocalDate since) {}
-    public record Summary(Long id, String name, String role, LocalDate since) {}
+    @Schema(name = "MentorRelationshipSummary", description = "A school or centre linked to a mentor")
+    public record Summary(
+            Long id,
+            String name,
+            @Schema(description = "Mentor's role for this link, if set", nullable = true, example = "Advisor")
+            String role,
+            @Schema(description = "Start date for this link, if set", nullable = true, example = "2024-02-01")
+            LocalDate since) {}
     @Schema(name = "MentorResponse") public record Response(Long id, String firstName, String lastName, String email, String phone,
                            String designation, String specialisation, BigDecimal experienceYears,
                            String city, String notes, ContactStatus status, Long version,

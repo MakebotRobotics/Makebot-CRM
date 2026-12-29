@@ -1,0 +1,256 @@
+<app-profile-shell [type]="type()" [label]="label()" [record]="record()">
+  <div profile-actions class="profile-actions">
+    @if (record(); as row) {
+      @if (editor()) {
+        <a mat-stroked-button [routerLink]="['/records', type(), row.id, 'edit']">Edit</a>
+      }
+      @if (admin()) {
+        <button mat-stroked-button type="button" [disabled]="busy()" (click)="changeStatus()">
+          {{ row.status === 'ARCHIVED' ? 'Restore' : 'Archive' }}
+        </button>
+      }
+    }
+  </div>
+  @if (notice()) {
+    <p role="status">{{ notice() }}</p>
+  }
+  @if (actionError()) {
+    <p class="profile-error" role="alert">{{ actionError() }}</p>
+  }
+  @switch (state()) {
+    @case ('missing') {
+      <section class="card">
+        <h1>Record not found</h1>
+        <p>This record may no longer be available.</p>
+      </section>
+    }
+    @case ('error') {
+      <section class="card" role="alert">
+        {{ error() }} <button mat-button (click)="retry()">Retry</button>
+      </section>
+    }
+    @case ('loading') {
+      <div class="card skeleton" role="status" aria-label="Loading profile">
+        <span></span><span></span><span></span>
+      </div>
+    }
+    @case ('ready') {
+      @if (record(); as row) {
+        <nav mat-tab-nav-bar [tabPanel]="tabPanel" aria-label="Profile sections">
+          @for (item of tabs(); track item.key) {
+            <a
+              mat-tab-link
+              [routerLink]="[]"
+              [queryParams]="{ tab: item.key }"
+              [active]="item.key === tab()"
+              >{{ item.label }}</a
+            >
+          }
+        </nav>
+        <mat-tab-nav-panel #tabPanel class="profile-panel">
+          @if (panelError()) {
+            <p class="profile-error" role="alert">
+              {{ panelError() }} <button mat-button (click)="retryPanel()">Retry</button>
+            </p>
+          }
+          @if (relatedType(); as related) {
+            <section class="card">
+              <div class="panel-heading">
+                <h2>{{ relatedTitle() }}</h2>
+                @if (writable() && type() === 'schools' && related === 'students') {
+                  <a
+                    mat-stroked-button
+                    routerLink="/add"
+                    [queryParams]="{ type: 'student', schoolId: row.id }"
+                    >Add student</a
+                  >
+                }
+              </div>
+              @if (panel()?.page; as page) {
+                @if (!page.content.length) {
+                  <app-empty-state message="No related records on this page." />
+                }
+                <app-data-table
+                  [state]="tableState()"
+                  [data]="page"
+                  [related]="true"
+                  (view)="viewRelated(related, $event)"
+                  (paged)="setPage($event.pageIndex, $event.pageSize)"
+                />
+              } @else if (!panelError()) {
+                <div class="skeleton" role="status" aria-label="Loading related records">
+                  <span></span><span></span>
+                </div>
+              }
+            </section>
+          } @else {
+            @switch (tab()) {
+              @case ('details') {
+                <div class="profile-cards">
+                  <app-info-card [title]="label() + ' information'" [fields]="fields()" />
+                  @if (type() === 'students') {
+                    <app-info-card title="Parent information" [fields]="parent()" />
+                  }
+                  @if (row.franchiseeId; as franchiseeId) {
+                    <app-related-list
+                      title="Franchisee"
+                      type="franchisees"
+                      [records]="[
+                        { id: franchiseeId, name: row.franchiseeName || 'View franchisee' },
+                      ]"
+                    />
+                  }
+                </div>
+              }
+              @case ('contact-persons') {
+                <section class="card">
+                  <div class="panel-heading">
+                    <h2>Contact persons</h2>
+                    @if (writable()) {
+                      <button mat-stroked-button [disabled]="busy()" (click)="editPerson()">
+                        Add contact person
+                      </button>
+                    }
+                  </div>
+                  @if (panel()?.people; as people) {
+                    @for (person of people; track person.id) {
+                      <article class="person">
+                        <strong>{{ person.name }}</strong>
+                        @if (person.primary) {
+                          <span>Primary</span>
+                        }
+                        @if (person.designation) {
+                          <span>{{ person.designation }}</span>
+                        }
+                        @if (person.email) {
+                          <span>{{ person.email }}</span>
+                        }
+                        @if (person.phone) {
+                          <span>{{ person.phone }}</span>
+                        }
+                        @if (writable()) {
+                          <button mat-button [disabled]="busy()" (click)="editPerson(person)">
+                            Edit contact
+                          </button>
+                          <button mat-button [disabled]="busy()" (click)="removePerson(person)">
+                            Remove
+                          </button>
+                        }
+                      </article>
+                    } @empty {
+                      <app-empty-state message="No contact persons yet." />
+                    }
+                  } @else if (!panelError()) {
+                    <div class="skeleton" role="status" aria-label="Loading contact persons">
+                      <span></span>
+                    </div>
+                  }
+                </section>
+              }
+              @case ('communication') {
+                <section class="card">
+                  <app-empty-state
+                    message="Email history will appear here once email sending is available"
+                  />
+                </section>
+              }
+              @case ('activities') {
+                <section class="card">
+                  <app-empty-state message="Related events and activities are a future feature" />
+                </section>
+              }
+              @default {
+                @if (tab() === 'school-and-centres' || tab() === 'schools-and-centres') {
+                  <div class="profile-cards">
+                    @if (type() === 'students') {
+                      <app-info-card title="School" [fields]="schoolFields()">
+                        @if (row.school; as school) {
+                          <a [routerLink]="['/profile', 'schools', school.id]">{{ school.name }}</a>
+                          @if (!panel() && !panelError()) {
+                            <p role="status">Loading school details…</p>
+                          }
+                        } @else {
+                          <app-empty-state message="No school linked." />
+                        }
+                      </app-info-card>
+                    } @else {
+                      <app-related-list
+                        title="Schools"
+                        type="schools"
+                        [records]="row.schools ?? []"
+                        [actions]="schoolActions"
+                      >
+                        @if (writable()) {
+                          <button
+                            mat-stroked-button
+                            [disabled]="busy() || !!linkForm"
+                            (click)="startLink('schools')"
+                          >
+                            Link school
+                          </button>
+                        }
+                      </app-related-list>
+                    }
+                    <app-related-list
+                      title="Centres"
+                      type="centres"
+                      [records]="centres()"
+                      [actions]="centreActions"
+                    >
+                      @if (writable()) {
+                        <button
+                          mat-stroked-button
+                          [disabled]="busy() || !!linkForm"
+                          (click)="startLink('centres')"
+                        >
+                          Link centre
+                        </button>
+                      }
+                    </app-related-list>
+                  </div>
+                  @if (writable() && linkForm; as form) {
+                    <section class="card link-form">
+                      <h2>{{ form.group === 'schools' ? 'Link school' : 'Link centre' }}</h2>
+                      <fieldset [disabled]="busy()">
+                        <app-entity-typeahead [entity]="form.group" (selected)="form.id = $event" />
+                        @if (type() === 'mentors') {
+                          <label>Role <input maxlength="100" [(ngModel)]="form.role" /></label>
+                        }
+                        <label
+                          >{{ type() === 'students' ? 'Joined on' : 'Since' }}
+                          <input type="date" [(ngModel)]="form.since"
+                        /></label>
+                        <button mat-flat-button [disabled]="!form.id" (click)="addLink()">
+                          Save link
+                        </button>
+                        <button mat-button (click)="linkForm = null">Cancel</button>
+                      </fieldset>
+                    </section>
+                  }
+                } @else {
+                  @for (section of [tab()]; track section + ':' + id()) {
+                    <app-profile-crm [id]="row.id" [section]="section" [writable]="writable()" />
+                  }
+                }
+              }
+            }
+          }
+        </mat-tab-nav-panel>
+      }
+    }
+  }
+</app-profile-shell>
+
+<ng-template #schoolActions let-link>
+  @if (writable()) {
+    <button mat-button [disabled]="busy()" (click)="unlink('schools', link)">Unlink</button>
+  }
+</ng-template>
+<ng-template #centreActions let-link>
+  @if (writable()) {
+    @if (type() === 'students' && !link.primary && !link.leftOn) {
+      <button mat-button [disabled]="busy()" (click)="primary(link)">Mark primary</button>
+    }
+    <button mat-button [disabled]="busy()" (click)="unlink('centres', link)">Unlink</button>
+  }
+</ng-template>

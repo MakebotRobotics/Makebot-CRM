@@ -1,9 +1,13 @@
 <form [formGroup]="form()" (ngSubmit)="save()" novalidate>
   <fieldset [disabled]="saving() || archived() || locked()">
     @for (key of keys(); track key) {
-      <div [class.wide]="key === 'notes' || key === 'address' || key === 'schoolId'">
+      <div
+        [class.wide]="
+          key === 'notes' || key === 'address' || key === 'schoolId' || key === 'franchiseeId'
+        "
+      >
         <label [attr.for]="key"
-          >{{ key === 'name' && kind() === 'Centre' ? 'Centre name' : labels[key] }}
+          >{{ key === 'name' ? kind() + ' name' : labels[key] }}
           {{
             key === 'name' || key === 'firstName' || (key === 'email' && kind() === 'Mentor')
               ? '*'
@@ -31,6 +35,25 @@
               formControlName="experienceYears"
             />
           }
+          @case ('franchiseeId') {
+            <app-entity-typeahead
+              #franchiseePicker
+              entity="franchisees"
+              (selected)="selectRecord('franchiseeId', $event)"
+              (unresolved)="unresolvedFranchisee.set($event)"
+            />
+            @if (unresolvedFranchisee()) {
+              <small role="alert">Select a franchisee from the results or clear the search.</small>
+            }
+          }
+          @case ('franchiseTier') {
+            <select [id]="key" [formControlName]="key">
+              <option [ngValue]="null">Not specified</option>
+              @for (tier of franchiseTiers; track tier) {
+                <option [value]="tier">{{ tier }}</option>
+              }
+            </select>
+          }
           @case ('gender') {
             <select [id]="key" [formControlName]="key">
               <option [ngValue]="null">Not specified</option>
@@ -53,7 +76,7 @@
               [id]="key"
               [formControlName]="key"
               [type]="
-                key === 'dateOfBirth'
+                key === 'dateOfBirth' || key.endsWith('Date')
                   ? 'date'
                   : key === 'email' || key === 'parentEmail'
                     ? 'email'
@@ -68,6 +91,9 @@
         }
         @if (message(key); as error) {
           <small role="alert">{{ error }}</small>
+        }
+        @if (key === 'agreementEndDate' && form().hasError('dates')) {
+          <small role="alert">Agreement end date must be on or after the start date.</small>
         }
       </div>
     }
@@ -131,7 +157,9 @@
       <button
         mat-flat-button
         type="submit"
-        [disabled]="form().invalid || saving() || locked() || warning()?.conflict"
+        [disabled]="
+          form().invalid || unresolvedFranchisee() || saving() || locked() || warning()?.conflict
+        "
       >
         {{ saving() ? 'Saving…' : 'Save ' + kind() }}
       </button>

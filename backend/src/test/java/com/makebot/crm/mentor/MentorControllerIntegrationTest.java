@@ -125,12 +125,36 @@ class MentorControllerIntegrationTest {
         mvc.perform(put("/api/v1/mentors/" + mentorId + "/centres/" + centreId).header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"Advisor\",\"since\":\"2024-02-01\"}"))
                 .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/mentors/" + mentorId).header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.schools.length()").value(1))
+                .andExpect(jsonPath("$.schools[0].id").value((int) schoolId))
+                .andExpect(jsonPath("$.schools[0].name").value("Greenwood High School"))
+                .andExpect(jsonPath("$.schools[0].role").value("Counsellor"))
+                .andExpect(jsonPath("$.schools[0].since").value("2024-01-15"))
+                .andExpect(jsonPath("$.centres.length()").value(1))
+                .andExpect(jsonPath("$.centres[0].id").value((int) centreId))
+                .andExpect(jsonPath("$.centres[0].name").value("Andheri Learning Centre"))
+                .andExpect(jsonPath("$.centres[0].role").value("Advisor"))
+                .andExpect(jsonPath("$.centres[0].since").value("2024-02-01"));
         mvc.perform(get("/api/v1/centres/" + centreId + "/mentors").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
         mvc.perform(delete("/api/v1/mentors/" + mentorId + "/schools/" + schoolId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isNoContent());
         mvc.perform(delete("/api/v1/mentors/" + mentorId + "/centres/" + centreId).header("Authorization", "Bearer " + token))
                 .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void openApiDocumentsMentorRelationshipDetails() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.components.schemas.MentorResponse.properties.schools.items['$ref']")
+                        .value("#/components/schemas/MentorRelationshipSummary"))
+                .andExpect(jsonPath("$.components.schemas.MentorResponse.properties.centres.items['$ref']")
+                        .value("#/components/schemas/MentorRelationshipSummary"))
+                .andExpect(jsonPath("$.components.schemas.MentorRelationshipSummary.properties.role.type").value("string"))
+                .andExpect(jsonPath("$.components.schemas.MentorRelationshipSummary.properties.since.format").value("date"));
     }
 
     private long lastId;

@@ -6,6 +6,12 @@ import { AuthService } from '../auth/auth.service';
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const auth = inject(AuthService);
   const api = request.url.startsWith('/api/');
+  if (/^\/api\/v1\/auth\/(login|refresh)$/.test(request.url)) {
+    return next(request.clone({
+      withCredentials: true,
+      headers: request.headers.delete('Authorization'),
+    }));
+  }
   const token = auth.token();
   const send = (value: string | null) =>
     next(
@@ -14,7 +20,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
         setHeaders: api && value ? { Authorization: 'Bearer ' + value } : {},
       }),
     );
-  if (!api || /^\/api\/v1\/auth\/(login|refresh|logout)$/.test(request.url)) return send(token);
+  if (!api || request.url === '/api/v1/auth/logout') return send(token);
   return send(token).pipe(
     catchError((error) => {
       if (!(error instanceof HttpErrorResponse) || error.status !== 401 || !auth.user())

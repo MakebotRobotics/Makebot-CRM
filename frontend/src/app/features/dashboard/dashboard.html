@@ -1,0 +1,290 @@
+<div class="bi-canvas">
+  <!-- Row 1: Sticky Global Slicer Bar -->
+  <header class="slicer-bar">
+    <div class="slicers">
+      <select [ngModel]="dateRange()" (ngModelChange)="dateRange.set($event); load()" aria-label="Date Range">
+        <option value="all">All Time</option>
+        <option value="30d">Last 30 Days</option>
+        <option value="quarter">Last Quarter</option>
+        <option value="ytd">Year to Date</option>
+      </select>
+
+      <select [ngModel]="city()" (ngModelChange)="city.set($event); load()" aria-label="City">
+        <option value="">All Cities</option>
+        @for (c of data()?.slicerOptions?.cities ?? []; track c) {
+          <option [value]="c">{{ c }}</option>
+        }
+      </select>
+
+      <select [ngModel]="state()" (ngModelChange)="state.set($event); load()" aria-label="State">
+        <option value="">All States</option>
+        @for (s of data()?.slicerOptions?.states ?? []; track s) {
+          <option [value]="s">{{ s }}</option>
+        }
+      </select>
+
+      <select [ngModel]="board()" (ngModelChange)="board.set($event); load()" aria-label="Board">
+        <option value="">All Boards</option>
+        @for (b of data()?.slicerOptions?.boards ?? []; track b) {
+          <option [value]="b">{{ b }}</option>
+        }
+      </select>
+
+      <select [ngModel]="franchiseeId()" (ngModelChange)="franchiseeId.set($event); load()" aria-label="Franchisee">
+        <option value="">All Franchisees</option>
+        @for (f of franchisees(); track f.id) {
+          <option [value]="f.id">{{ f.name }}</option>
+        }
+      </select>
+
+      <select [ngModel]="status()" (ngModelChange)="status.set($event); load()" aria-label="Status">
+        <option value="ACTIVE">Active</option>
+        <option value="ARCHIVED">Archived</option>
+      </select>
+
+      @if (activeChips().length > 0) {
+        <button mat-stroked-button class="reset-btn" (click)="resetFilters()">Reset Filters</button>
+      }
+    </div>
+
+    @if (activeChips().length > 0) {
+      <div class="chips">
+        @for (chip of activeChips(); track chip.key) {
+          <span class="chip">
+            {{ chip.label }}
+            <button type="button" (click)="chip.clear()" aria-label="Remove filter">×</button>
+          </span>
+        }
+      </div>
+    }
+  </header>
+
+  @if (error()) {
+    <div class="bi-card error-banner" role="alert">
+      <span>{{ error() }}</span>
+      <button mat-stroked-button (click)="load()">Retry</button>
+    </div>
+  } @else if (data(); as d) {
+    <!-- Row 2: 5-Card Executive KPI Strip -->
+    <section class="kpi-strip">
+      @for (cat of categories; track cat.key) {
+        @let kpi = d.kpis[cat.key];
+        <article class="bi-card kpi-card" [style.border-top-color]="cat.color">
+          <div class="kpi-head">
+            <span class="kpi-label">{{ cat.label }}</span>
+            <span class="delta-pill" [class.pos]="kpi.deltaPercent >= 0" [class.neg]="kpi.deltaPercent < 0">
+              {{ kpi.deltaPercent >= 0 ? '▲' : '▼' }} {{ kpi.deltaPercent | number:'1.1-1' }}%
+            </span>
+          </div>
+          <div class="kpi-value tabular" (click)="drillToDirectory(cat.key)">
+            {{ kpi.activeCount | number }}
+          </div>
+          <svg class="sparkline" viewBox="0 0 100 28" preserveAspectRatio="none">
+            <path [attr.d]="sparklinePath(kpi.sparkline)" [attr.stroke]="cat.color" fill="none" stroke-width="2" />
+          </svg>
+          <a class="kpi-archived" [routerLink]="['/directory', cat.key]" [queryParams]="{ status: 'ARCHIVED' }">
+            {{ kpi.archivedCount | number }} archived
+          </a>
+        </article>
+      }
+    </section>
+
+    <!-- Row 3: Primary Analytics (8 cols + 4 cols) -->
+    <section class="bi-grid">
+      <article class="bi-card col-8">
+        <div class="card-head">
+          <h3>Growth &amp; Enrolment Trend (12 Months)</h3>
+          <div class="toggle-group">
+            <button [class.active]="trendMode() === 'bar'" (click)="trendMode.set('bar')">Stacked Bar</button>
+            <button [class.active]="trendMode() === 'line'" (click)="trendMode.set('line')">Multi-Line</button>
+          </div>
+        </div>
+        <div class="legend">
+          @for (cat of categories; track cat.key) {
+            <span><i [style.background]="cat.color"></i>{{ cat.label }}</span>
+          }
+        </div>
+        <div class="trend-bars">
+          @for (m of d.monthlyTrends; track m.month) {
+            @let total = m.students + m.schools + m.mentors + m.centres + m.franchisees;
+            <div class="trend-col" (click)="drillToDirectory('students')" [title]="m.month + ': ' + total + ' records'">
+              <div class="stack" [style.height.%]="(total / maxTrendTotal()) * 100">
+                <div [style.flex]="m.students" style="background:#2563EB"></div>
+                <div [style.flex]="m.schools" style="background:#0D9488"></div>
+                <div [style.flex]="m.mentors" style="background:#7C3AED"></div>
+                <div [style.flex]="m.centres" style="background:#D97706"></div>
+                <div [style.flex]="m.franchisees" style="background:#E11D48"></div>
+              </div>
+              <span class="axis-label">{{ m.month.slice(2) }}</span>
+            </div>
+          }
+        </div>
+      </article>
+
+      <article class="bi-card col-4">
+        <div class="card-head">
+          <h3>Breakdown</h3>
+          <div class="toggle-group">
+            <button [class.active]="breakdownTab() === 'city'" (click)="breakdownTab.set('city')">City</button>
+            <button [class.active]="breakdownTab() === 'board'" (click)="breakdownTab.set('board')">Board</button>
+            <button [class.active]="breakdownTab() === 'tier'" (click)="breakdownTab.set('tier')">Tier</button>
+          </div>
+        </div>
+        <div class="hbar-list">
+          @for (item of breakdownItems(); track item.label) {
+            <div class="hbar-row" (click)="onBreakdownClick(item.label)">
+              <span class="hbar-label">{{ item.label }}</span>
+              <div class="hbar-track">
+                <div class="hbar-fill" [style.width.%]="item.pct"></div>
+              </div>
+              <span class="hbar-val tabular">{{ item.count | number }}</span>
+            </div>
+          }
+        </div>
+      </article>
+
+      <!-- Row 4: Distribution & Data Health (4 + 4 + 4 cols) -->
+      <article class="bi-card col-4">
+        <div class="card-head">
+          <h3>Student Grade Distribution</h3>
+        </div>
+        <div class="grade-cols">
+          @for (g of d.byGradeClass; track g.label) {
+            <div class="grade-col" (click)="drillToDirectory('students')">
+              <div class="grade-bar" [style.height.%]="(g.count / maxGradeCount()) * 100"></div>
+              <span class="axis-label">{{ g.label }}</span>
+            </div>
+          }
+        </div>
+      </article>
+
+      <article class="bi-card col-4">
+        <div class="card-head">
+          <h3>{{ coverageTab() === 'coverage' ? 'Centre Coverage' : 'Top Franchisees' }}</h3>
+          <div class="toggle-group">
+            <button [class.active]="coverageTab() === 'coverage'" (click)="coverageTab.set('coverage')">Coverage</button>
+            <button [class.active]="coverageTab() === 'franchisees'" (click)="coverageTab.set('franchisees')">Top Franchisees</button>
+          </div>
+        </div>
+        @if (coverageTab() === 'coverage') {
+          <div class="coverage-stats">
+            <div class="cov-item"><span>Primary Assigned</span><strong class="tabular">{{ d.centreCoverage.primaryAssigned | number }}</strong></div>
+            <div class="cov-item"><span>Multiple Centres</span><strong class="tabular">{{ d.centreCoverage.multipleAssigned | number }}</strong></div>
+            <div class="cov-item"><span>Unassigned</span><strong class="tabular warn">{{ d.centreCoverage.unassigned | number }}</strong></div>
+          </div>
+        } @else {
+          <div class="hbar-list">
+            @for (f of d.topFranchisees; track f.id) {
+              <div class="hbar-row" (click)="franchiseeId.set('' + f.id); load()">
+                <span class="hbar-label">{{ f.name }}</span>
+                <span class="hbar-val tabular">{{ f.centreCount }} centres</span>
+              </div>
+            }
+          </div>
+        }
+      </article>
+
+      <article class="bi-card col-4">
+        <div class="card-head">
+          <h3>Data Completeness</h3>
+        </div>
+        <div class="completeness-list">
+          @let dc = d.dataCompleteness;
+          <div class="comp-row">
+            <div class="comp-meta"><span>Students w/ Parent Phone</span><strong class="tabular">{{ pct(dc.studentsWithParentPhone, dc.totalStudents) }}%</strong></div>
+            <div class="comp-bar"><div class="fill ok" [style.width.%]="pct(dc.studentsWithParentPhone, dc.totalStudents)"></div></div>
+          </div>
+          <div class="comp-row">
+            <div class="comp-meta"><span>Students w/ Linked School</span><strong class="tabular">{{ pct(dc.studentsWithSchool, dc.totalStudents) }}%</strong></div>
+            <div class="comp-bar"><div class="fill ok" [style.width.%]="pct(dc.studentsWithSchool, dc.totalStudents)"></div></div>
+          </div>
+          <div class="comp-row">
+            <div class="comp-meta"><span>Schools w/ Primary Contact</span><strong class="tabular">{{ pct(dc.schoolsWithPrimaryContact, dc.totalSchools) }}%</strong></div>
+            <div class="comp-bar"><div class="fill ok" [style.width.%]="pct(dc.schoolsWithPrimaryContact, dc.totalSchools)"></div></div>
+          </div>
+          <div class="comp-row">
+            <div class="comp-meta"><span>Centres Linked to Franchisee</span><strong class="tabular">{{ pct(dc.centresWithFranchisee, dc.totalCentres) }}%</strong></div>
+            <div class="comp-bar"><div class="fill ok" [style.width.%]="pct(dc.centresWithFranchisee, dc.totalCentres)"></div></div>
+          </div>
+          <div class="comp-row">
+            <div class="comp-meta"><span>Agreements Expiring (90d)</span><strong class="tabular warn">{{ dc.expiringAgreements90d }}</strong></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Row 5: Operational Action Table (12 cols) -->
+      <article class="bi-card col-12">
+        <div class="card-head">
+          <h3>Operational Action Table</h3>
+          <div class="toggle-group">
+            <button [class.active]="actionTab() === 'recent'" (click)="actionTab.set('recent')">Recently Updated</button>
+            <button [class.active]="actionTab() === 'tasks'" (click)="actionTab.set('tasks')">Open &amp; Overdue Tasks</button>
+            <button [class.active]="actionTab() === 'audit'" (click)="actionTab.set('audit')">Recent Audit Activity</button>
+          </div>
+        </div>
+
+        @if (actionTab() === 'recent') {
+          <table class="bi-table">
+            <thead><tr><th>Name</th><th>Type</th><th>City</th><th>Status</th><th>Updated</th></tr></thead>
+            <tbody>
+              @for (r of d.recentContacts; track r.id) {
+                <tr (click)="openDrawer(r.id, r.type, r.name, (r.city || 'No city') + ' · ' + r.type, r.status)">
+                  <td><strong>{{ r.name }}</strong></td>
+                  <td>{{ r.type | titlecase }}</td>
+                  <td>{{ r.city || '—' }}</td>
+                  <td>{{ r.status }}</td>
+                  <td class="tabular">{{ r.updatedAt | date:'mediumDate' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else if (actionTab() === 'tasks') {
+          <table class="bi-table">
+            <thead><tr><th>Task</th><th>Assignee</th><th>Priority</th><th>Due Date</th><th>Status</th></tr></thead>
+            <tbody>
+              @for (t of d.openOverdueTasks; track t.id) {
+                <tr>
+                  <td><strong>{{ t.title }}</strong></td>
+                  <td>{{ t.assignedToName }}</td>
+                  <td>{{ t.priority }}</td>
+                  <td class="tabular">{{ t.dueDate | date:'mediumDate' }}</td>
+                  <td>{{ t.status }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else {
+          <table class="bi-table">
+            <thead><tr><th>Action</th><th>Entity</th><th>Actor</th><th>Time</th></tr></thead>
+            <tbody>
+              @for (a of d.recentAudit; track a.id) {
+                <tr>
+                  <td><strong>{{ a.action }}</strong></td>
+                  <td>{{ a.entityType }} #{{ a.entityId }}</td>
+                  <td>{{ a.actorName }}</td>
+                  <td class="tabular">{{ a.createdAt | date:'short' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+      </article>
+    </section>
+  }
+
+  <!-- Right-side Slide-over Preview Drawer -->
+  @if (drawerItem(); as item) {
+    <div class="drawer-backdrop" (click)="drawerItem.set(null)">
+      <aside class="drawer" (click)="$event.stopPropagation()">
+        <div class="drawer-head">
+          <h3>{{ item.name }}</h3>
+          <button type="button" (click)="drawerItem.set(null)">×</button>
+        </div>
+        <p class="drawer-sub">{{ item.subtitle }}</p>
+        <div class="drawer-actions">
+          <a mat-flat-button color="primary" [routerLink]="['/profile', item.type, item.id]">View Full 360° Profile</a>
+        </div>
+      </aside>
+    </div>
+  }
+</div>

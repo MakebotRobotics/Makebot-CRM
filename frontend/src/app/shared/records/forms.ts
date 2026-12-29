@@ -4,8 +4,9 @@ export interface School {
   name: string;
   city: string | null;
 }
-export type Kind = 'School' | 'Student' | 'Mentor' | 'Centre';
+export type Kind = 'School' | 'Student' | 'Mentor' | 'Centre' | 'Franchisee';
 export const genders = ['MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY'] as const;
+export const franchiseTiers = ['STANDARD', 'MASTER', 'FOFO', 'FOCO'] as const;
 const today = () => {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -77,20 +78,49 @@ export function centreForm() {
     centreType: field(100),
     ...contact(),
     managerName: field(150),
+    franchiseeId: new FormControl<number | null>(null),
     pinCode: field(6, Validators.pattern(/^\d{6}$/)),
   });
+}
+const agreementDates: ValidatorFn = (group) => {
+  const start = group.get('agreementStartDate')?.value;
+  const end = group.get('agreementEndDate')?.value;
+  return start && end && end < start ? { dates: true } : null;
+};
+
+export function franchiseeForm() {
+  return new FormGroup(
+    {
+      name: field(255, ...required),
+      ...contact(),
+      pinCode: field(6, Validators.pattern(/^\d{6}$/)),
+      legalEntityName: field(255),
+      ownerName: field(150),
+      franchiseCode: field(50),
+      territory: field(150),
+      gstin: field(15, Validators.minLength(15)),
+      pan: field(10, Validators.minLength(10)),
+      onboardingDate: field(10),
+      agreementStartDate: field(10),
+      agreementEndDate: field(10),
+      franchiseTier: new FormControl<(typeof franchiseTiers)[number] | null>(null),
+    },
+    { validators: agreementDates },
+  );
 }
 export const factories = {
   School: schoolForm,
   Student: studentForm,
   Mentor: mentorForm,
   Centre: centreForm,
+  Franchisee: franchiseeForm,
 };
 type Key =
   | keyof ReturnType<typeof mentorForm>['controls']
   | keyof ReturnType<typeof centreForm>['controls']
   | keyof ReturnType<typeof schoolForm>['controls']
-  | keyof ReturnType<typeof studentForm>['controls'];
+  | keyof ReturnType<typeof studentForm>['controls']
+  | keyof ReturnType<typeof franchiseeForm>['controls'];
 export const labels: Record<Key, string> = {
   name: 'School name',
   board: 'Board',
@@ -116,6 +146,17 @@ export const labels: Record<Key, string> = {
   parentEmail: 'Parent email',
   parentPhone: 'Parent phone',
   schoolId: 'School',
+  franchiseeId: 'Franchisee',
+  legalEntityName: 'Legal entity name',
+  ownerName: 'Owner name',
+  franchiseCode: 'Franchise code',
+  territory: 'Territory',
+  gstin: 'GSTIN',
+  pan: 'PAN',
+  onboardingDate: 'Onboarding date',
+  agreementStartDate: 'Agreement start date',
+  agreementEndDate: 'Agreement end date',
+  franchiseTier: 'Franchise tier',
 };
 export const fields: Record<Kind, Key[]> = {
   Mentor: [
@@ -139,6 +180,27 @@ export const fields: Record<Kind, Key[]> = {
     'state',
     'pinCode',
     'managerName',
+    'franchiseeId',
+    'notes',
+  ],
+  Franchisee: [
+    'name',
+    'legalEntityName',
+    'ownerName',
+    'franchiseCode',
+    'territory',
+    'franchiseTier',
+    'email',
+    'phone',
+    'address',
+    'city',
+    'state',
+    'pinCode',
+    'gstin',
+    'pan',
+    'onboardingDate',
+    'agreementStartDate',
+    'agreementEndDate',
     'notes',
   ],
   School: [

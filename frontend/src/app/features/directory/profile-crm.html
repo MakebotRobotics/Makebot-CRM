@@ -1,0 +1,252 @@
+<section class="card">
+  @if (loadError()) {
+    <p class="profile-error" role="alert">
+      {{ loadError() }} <button mat-button (click)="retry()">Retry</button>
+    </p>
+  } @else if (data(); as panel) {
+    @if (error()) {
+      <p class="profile-error" role="alert">
+        {{ error() }} <button mat-button (click)="retry()">Reload section</button>
+      </p>
+    }
+    @if (panel.pipeline; as pipeline) {
+      <h2>Pipeline and ownership</h2>
+      @if (writable()) {
+        <form class="link-form" #form="ngForm" (ngSubmit)="savePipeline(pipeline)">
+          <fieldset [disabled]="busy()">
+            <label
+              >Stage
+              <select name="stage" [(ngModel)]="pipeline.stage">
+                @if (pipeline.stage === 'ACTIVE_CLIENT') {
+                  <option value="ACTIVE_CLIENT">Active client</option>
+                }
+                @for (stage of stages; track stage) {
+                  <option [value]="stage">{{ stage }}</option>
+                }
+              </select></label
+            >
+            @if (pipeline.stage === 'LOST_DROPPED') {
+              <label
+                >Lost reason
+                <input name="lostReason" maxlength="255" [(ngModel)]="pipeline.lostReason"
+              /></label>
+            }
+            <label
+              >Lead source
+              <select name="source" [(ngModel)]="pipeline.leadSource">
+                <option [ngValue]="null">None</option>
+                @for (source of sources; track source) {
+                  <option [value]="source">{{ source }}</option>
+                }
+              </select></label
+            >
+            <label
+              >Priority
+              <select name="priority" [(ngModel)]="pipeline.priority">
+                <option [ngValue]="null">None</option>
+                @for (priority of priorities; track priority) {
+                  <option [value]="priority">{{ priority }}</option>
+                }
+              </select></label
+            >
+            <label
+              >Owner
+              <select name="owner" [(ngModel)]="pipeline.assignedToUserId">
+                <option [ngValue]="null">Unassigned</option>
+                @for (owner of panel.owners; track owner.id) {
+                  <option [ngValue]="owner.id">{{ owner.name }}</option>
+                }
+              </select></label
+            >
+            <label
+              >Tags
+              <select name="tags" multiple [(ngModel)]="tagIds">
+                @for (tag of panel.tags; track tag.id) {
+                  <option [ngValue]="tag.id">{{ tag.name }}</option>
+                }
+              </select></label
+            >
+            <button mat-flat-button>Save pipeline and tags</button>
+          </fieldset>
+        </form>
+        <form class="link-form" (ngSubmit)="createTag()">
+          <label>New tag <input name="tag" maxlength="100" [(ngModel)]="tagName" /></label>
+          <button mat-button [disabled]="busy() || !tagName.trim()">Create tag</button>
+        </form>
+      } @else {
+        <dl>
+          <dt>Stage</dt>
+          <dd>{{ pipeline.stage }}</dd>
+          <dt>Owner</dt>
+          <dd>{{ pipeline.owner || 'Unassigned' }}</dd>
+          <dt>Priority</dt>
+          <dd>{{ pipeline.priority || '—' }}</dd>
+          <dt>Lead source</dt>
+          <dd>{{ pipeline.leadSource || '—' }}</dd>
+          @if (pipeline.lostReason) {
+            <dt>Lost reason</dt>
+            <dd>{{ pipeline.lostReason }}</dd>
+          }
+          <dt>Tags</dt>
+          <dd>
+            @for (tag of pipeline.tags; track tag.id) {
+              <span>{{ tag.name }}{{ $last ? '' : ', ' }}</span>
+            } @empty {
+              None
+            }
+          </dd>
+        </dl>
+      }
+    }
+    @if (panel.timeline; as timeline) {
+      <h2>Activity timeline</h2>
+      @if (writable()) {
+        <form class="link-form" (ngSubmit)="logActivity()">
+          <fieldset [disabled]="busy()">
+            <label
+              >Activity type
+              <select name="activityType" [(ngModel)]="activity.activityType">
+                @for (type of activityTypes; track type) {
+                  <option [value]="type">{{ type }}</option>
+                }
+              </select></label
+            >
+            <label
+              >Summary
+              <input name="summary" required maxlength="255" [(ngModel)]="activity.summary"
+            /></label>
+            <label
+              >Details
+              <textarea name="details" maxlength="4000" [(ngModel)]="activity.details"></textarea>
+            </label>
+            <button mat-flat-button [disabled]="!activity.summary.trim()">Log activity</button>
+          </fieldset>
+        </form>
+      }
+      @for (entry of timeline; track entry.id) {
+        <article class="person">
+          <strong>{{ entry.summary }}</strong> <span>{{ entry.activityType }}</span>
+          <span>{{ entry.occurredAt | date: 'medium' }} · {{ entry.createdBy }}</span>
+          @if (entry.details) {
+            <p>{{ entry.details }}</p>
+          }
+        </article>
+      } @empty {
+        <app-empty-state message="No activities logged yet." />
+      }
+    }
+    @if (panel.tasks; as tasks) {
+      <h2>Tasks</h2>
+      @if (writable()) {
+        <form class="link-form" (ngSubmit)="addTask()">
+          <fieldset [disabled]="busy()">
+            <label>Title <input name="title" maxlength="200" [(ngModel)]="task.title" /></label>
+            <label
+              >Description
+              <textarea
+                name="description"
+                maxlength="1000"
+                [(ngModel)]="task.description"
+              ></textarea>
+            </label>
+            <label>Due date <input name="due" type="date" [(ngModel)]="task.dueDate" /></label>
+            <label
+              >Assignee
+              <select name="assignee" [(ngModel)]="task.assignedTo">
+                <option [ngValue]="null">Select an assignee</option>
+                @for (owner of panel.owners; track owner.id) {
+                  <option [ngValue]="owner.id">{{ owner.name }}</option>
+                }
+              </select></label
+            >
+            <label
+              >Priority
+              <select name="priority" [(ngModel)]="task.priority">
+                @for (priority of priorities; track priority) {
+                  <option [value]="priority">{{ priority }}</option>
+                }
+              </select></label
+            >
+            <button
+              mat-flat-button
+              [disabled]="!task.title.trim() || !task.dueDate || !task.assignedTo"
+            >
+              Add task
+            </button>
+          </fieldset>
+        </form>
+      }
+      @for (item of tasks; track item.id) {
+        <article class="person">
+          <strong>{{ item.title }}</strong>
+          <span>{{ item.overdue ? 'Overdue' : item.status }}</span>
+          <span>{{ item.priority }} · {{ item.assignee }} · {{ item.dueDate }}</span>
+          @if (item.description) {
+            <p>{{ item.description }}</p>
+          }
+          @if (writable() && item.status === 'OPEN') {
+            <label
+              >Due date <input type="date" [(ngModel)]="item.dueDate" [disabled]="busy()"
+            /></label>
+            <label
+              >Assignee
+              <select [(ngModel)]="item.assignedTo" [disabled]="busy()">
+                @for (owner of panel.owners; track owner.id) {
+                  <option [ngValue]="owner.id">{{ owner.name }}</option>
+                }
+              </select></label
+            >
+            <button
+              mat-button
+              [disabled]="busy() || !item.dueDate"
+              (click)="updateTask(item, 'OPEN')"
+            >
+              Save task
+            </button>
+            <button
+              mat-button
+              [disabled]="busy() || !item.dueDate"
+              (click)="updateTask(item, 'COMPLETED')"
+            >
+              Complete
+            </button>
+            <button
+              mat-button
+              [disabled]="busy() || !item.dueDate"
+              (click)="updateTask(item, 'CANCELLED')"
+            >
+              Cancel task
+            </button>
+          }
+        </article>
+      } @empty {
+        <app-empty-state message="No tasks yet." />
+      }
+    }
+    @if (panel.audit; as audit) {
+      <h2>Audit history</h2>
+      @for (entry of audit; track entry.id) {
+        <details>
+          <summary>
+            {{ entry.action }} · {{ entry.userEmail || 'System' }} ·
+            {{ entry.createdAt | date: 'medium' }}
+          </summary>
+          @if (entry.oldValues) {
+            <h3>Before</h3>
+            <pre>{{ snapshot(entry.oldValues) | json }}</pre>
+          }
+          @if (entry.newValues) {
+            <h3>After</h3>
+            <pre>{{ snapshot(entry.newValues) | json }}</pre>
+          }
+        </details>
+      } @empty {
+        <app-empty-state message="No audit entries yet." />
+      }
+    }
+  } @else {
+    <div class="skeleton" role="status" aria-label="Loading section">
+      <span></span><span></span>
+    </div>
+  }
+</section>

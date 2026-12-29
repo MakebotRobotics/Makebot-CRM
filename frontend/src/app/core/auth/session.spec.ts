@@ -30,6 +30,7 @@ describe('Session and route access', () => {
     const req = http.expectOne('/api/v1/auth/login');
     expect(req.request.body.email).toBe(session.user.email);
     expect(req.request.withCredentials).toBeTrue();
+    expect(req.request.headers.has('Authorization')).toBeFalse();
     req.flush(session);
   }
   beforeEach(() => {
@@ -60,8 +61,13 @@ describe('Session and route access', () => {
     auth.refresh().subscribe();
     const req = http.expectOne('/api/v1/auth/refresh');
     expect(req.request.withCredentials).toBeTrue();
+    expect(req.request.headers.has('Authorization')).toBeFalse();
     req.flush(session);
     expect(auth.user()).toEqual(session.user);
+  });
+  it('does not attach the previous access token when signing in again', () => {
+    login();
+    login();
   });
   it('redirects an anonymous visitor and allows an authenticated one', () => {
     const check = () =>
@@ -85,7 +91,10 @@ describe('Session and route access', () => {
     client.get('/api/v1/b').subscribe({ error: () => {} });
     for (const path of ['a', 'b'])
       http.expectOne('/api/v1/' + path).flush(null, { status: 401, statusText: 'Unauthorized' });
-    http.expectOne('/api/v1/auth/refresh').flush({ ...session, accessToken: 'new-token' });
+    const refresh = http.expectOne('/api/v1/auth/refresh');
+    expect(refresh.request.withCredentials).toBeTrue();
+    expect(refresh.request.headers.has('Authorization')).toBeFalse();
+    refresh.flush({ ...session, accessToken: 'new-token' });
     const retry = http.expectOne('/api/v1/a');
     expect(retry.request.headers.get('Authorization')).toBe('Bearer new-token');
     retry.flush({});

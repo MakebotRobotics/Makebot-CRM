@@ -7,7 +7,7 @@ import { Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { switchMap, timer, EMPTY, catchError, Subject } from 'rxjs';
 import { EntityTypeahead } from '../records/school-typeahead';
-import { genders } from '../records/forms';
+import { franchiseTiers, genders } from '../records/forms';
 import { State, filters, Filters, types, Kind, errorText } from './state';
 interface Hit {
   id: number;
@@ -54,12 +54,21 @@ interface Hit {
         @for (key of keys[state().type]; track key) {
           <label
             >{{ labels[key] }}
-            @if (key === 'schoolId' || key === 'centreId') {
+            @if (key === 'schoolId' || key === 'centreId' || key === 'franchiseeId') {
               <app-entity-typeahead
-                [entity]="key === 'schoolId' ? 'schools' : 'centres'"
+                [entity]="
+                  key === 'schoolId' ? 'schools' : key === 'centreId' ? 'centres' : 'franchisees'
+                "
                 (selected)="draft[key] = $event?.toString() || ''"
                 (picked)="names[$event.id] = $event.name"
               />
+            } @else if (key === 'franchiseTier') {
+              <select [(ngModel)]="draft[key]">
+                <option value="">Any</option>
+                @for (tier of franchiseTiers; track tier) {
+                  <option [value]="tier">{{ tier }}</option>
+                }
+              </select>
             } @else if (key === 'gender') {
               <select [(ngModel)]="draft[key]">
                 <option value="">Any</option>
@@ -144,6 +153,7 @@ export class FilterBar {
   readonly change = output<Filters>();
   readonly keys = filters;
   readonly genders = genders;
+  readonly franchiseTiers = franchiseTiers;
   readonly labels: Filters = {
     q: 'Search',
     schoolId: 'School',
@@ -155,6 +165,9 @@ export class FilterBar {
     board: 'Board',
     specialisation: 'Specialisation',
     centreType: 'Centre type',
+    franchiseeId: 'Franchisee',
+    franchiseTier: 'Franchise tier',
+    territory: 'Territory',
     status: 'Status',
   };
   names: Record<number, string> = {};
@@ -172,7 +185,7 @@ export class FilterBar {
       const s = this.state();
       this.terms.next(null);
       this.query.setValue(s.filters['q'] || '', { emitEvent: false });
-      this.draft = { status: 'ACTIVE', gender: '', ...s.filters };
+      this.draft = { status: 'ACTIVE', gender: '', franchiseTier: '', ...s.filters };
       this.expanded = false;
     });
     this.query.valueChanges.pipe(takeUntilDestroyed()).subscribe((q) => this.terms.next(q));
@@ -202,7 +215,9 @@ export class FilterBar {
         takeUntilDestroyed(),
       )
       .subscribe((groups) => {
-        this.hits.set(types.flatMap((group) => groups[group].map((hit) => ({ ...hit, group }))));
+        this.hits.set(
+          types.flatMap((group) => (groups[group] ?? []).map((hit) => ({ ...hit, group }))),
+        );
         this.note.set(this.hits().length ? '' : 'No results');
       });
   }
@@ -229,7 +244,7 @@ export class FilterBar {
   clear() {
     this.expanded = false;
     this.query.reset();
-    this.draft = { status: 'ACTIVE', gender: '' };
+    this.draft = { status: 'ACTIVE', gender: '', franchiseTier: '' };
     this.change.emit({});
   }
 }

@@ -36,7 +36,7 @@ export function recordError(err: HttpErrorResponse, form: FormGroup, kind: Kind)
     const city = form.get('city')?.value?.trim();
     return {
       id,
-      message: duplicateMessage(kind, city),
+      message: kind === 'Franchisee' && message ? message : duplicateMessage(kind, city),
     };
   }
   const legacy = Array.isArray(body.details)
@@ -57,6 +57,8 @@ export function recordError(err: HttpErrorResponse, form: FormGroup, kind: Kind)
 }
 
 export function duplicateMessage(kind: Kind, city?: string) {
+  if (kind === 'Franchisee')
+    return 'A franchisee with this name and city or franchise code already exists.';
   const person = kind === 'Student' || kind === 'Mentor';
   return (
     'A ' +

@@ -23,6 +23,8 @@ export interface Saved {
   city: string | null;
   email?: string;
   phone?: string;
+  franchiseeId?: number | null;
+  franchiseeName?: string | null;
   school?: Summary | null;
   schools?: Summary[];
   centres?: (Summary | ({ centreId: number; name: string } & Dates))[];

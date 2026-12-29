@@ -1,0 +1,56 @@
+h2 {
+  font-size: 1.15rem;
+}
+.profile-panel {
+  display: block;
+  margin-top: 16px;
+}
+.profile-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+.profile-actions,
+.person,
+.panel-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.panel-heading {
+  justify-content: space-between;
+}
+.person {
+  padding: 8px 0;
+  border-top: 1px solid #e5ecf4;
+  overflow-wrap: anywhere;
+}
+.link-form {
+  margin-top: 16px;
+}
+.link-form fieldset {
+  border: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.link-form input {
+  padding: 8px;
+}
+.profile-error {
+  color: #913431;
+}
+.skeleton span {
+  display: block;
+  width: min(65%, 400px);
+  height: 14px;
+  margin: 12px 0;
+  border-radius: 8px;
+  background: #e6edf5;
+}
+.skeleton span:nth-child(2) {
+  width: min(45%, 270px);
+}

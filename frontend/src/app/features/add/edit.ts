@@ -11,7 +11,7 @@ import { ConfirmDialog } from '../../shared/components';
 import { DynamicForm } from '../../shared/records/dynamic-form';
 import { Saved } from '../../shared/records/links';
 import { Kind } from '../../shared/records/forms';
-import { errorText } from '../../shared/directory/state';
+import { archiveWarning, errorText, LifecycleResult } from '../../shared/directory/state';
 
 @Component({
   imports: [DynamicForm, MatButtonModule, RouterLink],
@@ -75,6 +75,7 @@ export class EditRecord {
               schools: 'School',
               mentors: 'Mentor',
               centres: 'Centre',
+              franchisees: 'Franchisee',
             } as Record<string, Kind>
           )[this.type];
           this.url = '/api/v1/' + this.type + '/' + p['id'];
@@ -134,15 +135,16 @@ export class EditRecord {
         switchMap(() => {
           this.busy.set(true);
           return this.http
-            .post(this.url + '/' + action.toLowerCase(), {})
+            .post<LifecycleResult>(this.url + '/' + action.toLowerCase(), {})
             .pipe(finalize(() => this.busy.set(false)));
         }),
         takeUntilDestroyed(this.destroy),
       )
       .subscribe({
-        next: () => {
-          this.snack.open(this.kind + ' ' + action.toLowerCase() + 'd', 'Dismiss', {
-            duration: 4000,
+        next: (result) => {
+          const warning = action === 'Archive' ? archiveWarning(result) : '';
+          this.snack.open(this.kind + ' ' + action.toLowerCase() + 'd.' + warning, 'Dismiss', {
+            duration: warning ? 8000 : 4000,
           });
           this.reload.next();
         },

@@ -41,7 +41,7 @@ interface Summary {
           @for (row of summary.recent; track row.id) {
             <div class="row">
               <span
-                ><b>{{ row.name }}</b
+                ><a [routerLink]="['/profile', row.type, row.id]">{{ row.name }}</a
                 ><small>{{ row.type | titlecase }}</small></span
               ><time>{{ row.createdAt | date: 'mediumDate' }}</time>
             </div>

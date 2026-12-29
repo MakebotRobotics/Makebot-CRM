@@ -3,6 +3,7 @@ import { Routes } from '@angular/router';
 import { navigation } from './layout/navigation';
 import { authGuard, roleGuard } from './core/guards/access';
 import { types } from './shared/directory/state';
+import { profileType } from './features/directory/profile-model';
 
 export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./features/auth/login').then((m) => m.Login) },
@@ -36,11 +37,9 @@ export const routes: Routes = [
       {
         path: 'profile/:type/:id',
         canMatch: [
-          (_, segments) =>
-            types.some((t) => t === segments[1]?.path) && /^\d+$/.test(segments[2]?.path),
+          (_, segments) => !!profileType(segments[1]?.path) && /^\d+$/.test(segments[2]?.path),
         ],
-        loadComponent: () =>
-          import('./features/directory/profile').then((m) => m.ProfilePlaceholder),
+        loadComponent: () => import('./features/directory/profile').then((m) => m.RecordProfile),
         title: 'Record · Makebot CRM',
       },
       ...navigation

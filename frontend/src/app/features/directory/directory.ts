@@ -34,6 +34,8 @@ import {
   Selection,
   nameOf,
   errorText,
+  LifecycleResult,
+  archiveWarning,
 } from '../../shared/directory/state';
 
 @Component({
@@ -167,16 +169,22 @@ export class Directory {
         switchMap(() => {
           this.busy.set(true);
           return this.http
-            .post('/api/v1/' + type + '/' + row.id + '/' + action.toLowerCase(), {})
+            .post<LifecycleResult>(
+              '/api/v1/' + type + '/' + row.id + '/' + action.toLowerCase(),
+              {},
+            )
             .pipe(finalize(() => this.busy.set(false)));
         }),
         takeUntilDestroyed(this.destroy),
       )
       .subscribe({
-        next: () => {
+        next: (result) => {
           this.clear();
           this.reload.next();
-          this.notify(nameOf(row) + (action === 'Archive' ? ' archived' : ' restored'));
+          const message = nameOf(row) + (action === 'Archive' ? ' archived.' : ' restored.');
+          const warning = action === 'Archive' ? archiveWarning(result) : '';
+          if (warning) this.snack.open(message + warning, 'Dismiss', { duration: 8000 });
+          else this.notify(message);
         },
         error: (e) => this.notify(errorText(e)),
       });

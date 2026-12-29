@@ -5,6 +5,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { of } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { DynamicForm } from '../../shared/records/dynamic-form';
@@ -143,10 +144,96 @@ describe('Record editor', () => {
     post.flush({ id: 16, firstName: 'Priya' });
     const centre = choose(3);
     centre.form().patchValue({ name: 'Dadar', managerName: 'Anita' });
+    centre.franchiseeLookup()!.select({ id: 17, name: 'West Robotics', city: 'Mumbai' });
     centre.save();
     const request = http.expectOne({ method: 'POST', url: '/api/v1/centres' });
     expect(request.request.body.managerName).toBe('Anita');
+    expect(request.request.body.franchiseeId).toBe(17);
     request.flush({ id: 8, name: 'Dadar' });
+    expect(centre.franchiseeLookup()!.search.value).toBe('');
+    const franchisee = choose(4);
+    franchisee.form().patchValue({ name: 'West Robotics', franchiseCode: 'MH-01' });
+    franchisee.save();
+    const franchiseePost = http.expectOne({ method: 'POST', url: '/api/v1/franchisees' });
+    expect(franchiseePost.request.body).toEqual(
+      jasmine.objectContaining({ name: 'West Robotics', franchiseCode: 'MH-01' }),
+    );
+    franchiseePost.flush({ id: 17, name: 'West Robotics' });
+  });
+
+  it('checks franchise codes and edits franchisees without replacing custom fields', async () => {
+    const h = await RouterTestingHarness.create();
+    const path = '/api/v1/franchisees/17';
+    const edit = await h.navigateByUrl('/records/franchisees/17/edit', EditRecord);
+    http.expectOne(path).flush({ id: 17, name: 'West Robotics', version: 2, status: 'ACTIVE' });
+    h.detectChanges();
+    const form = edit.child()!;
+    form.form().patchValue({ franchiseCode: 'MH-01' });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const check = http.expectOne('/api/v1/franchisees/check-duplicates');
+    expect(check.request.body).toEqual({
+      name: 'West Robotics',
+      city: null,
+      franchiseCode: 'MH-01',
+    });
+    check.flush([{ id: 17 }, { id: 18 }]);
+    expect(form.warning()?.id).toBe(18);
+    form.save();
+    const put = http.expectOne({ method: 'PUT', url: path });
+    expect(put.request.body.version).toBe(2);
+    expect(put.request.body.customFields).toBeUndefined();
+    put.flush({ version: 3 });
+  });
+
+  it('loads and changes the saved centre franchisee using lookup results', async () => {
+    const h = await RouterTestingHarness.create();
+    const path = '/api/v1/centres/8';
+    const edit = await h.navigateByUrl('/records/centres/8/edit', EditRecord);
+    http.expectOne(path).flush({
+      id: 8,
+      name: 'Dadar',
+      version: 2,
+      status: 'ACTIVE',
+      franchiseeId: 17,
+      franchiseeName: 'West Robotics',
+    });
+    h.detectChanges();
+    const form = edit.child()!;
+    const picker = form.franchiseeLookup()!;
+    expect(picker.display(picker.search.value)).toBe('West Robotics');
+    picker.search.setValue('East');
+    form.save();
+    http.expectNone(path);
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const replacement = { id: 19, name: 'East Robotics', city: 'Mumbai' };
+    http.expectOne('/api/v1/lookups/franchisees?q=East').flush([replacement]);
+    picker.select(picker.results()[0]);
+    form.save();
+    const put = http.expectOne({ method: 'PUT', url: path });
+    expect(put.request.body.franchiseeId).toBe(19);
+    put.flush({ version: 3 });
+    picker.select(null);
+    form.save();
+    const clear = http.expectOne({ method: 'PUT', url: path });
+    expect(clear.request.body.franchiseeId).toBeNull();
+    clear.flush({ version: 4 });
+  });
+
+  it('shows the archive warning and reloads the franchisee', async () => {
+    const h = await RouterTestingHarness.create();
+    const path = '/api/v1/franchisees/17';
+    const record = { id: 17, name: 'West Robotics', version: 2, status: 'ACTIVE' };
+    const edit = await h.navigateByUrl('/records/franchisees/17/edit', EditRecord);
+    http.expectOne(path).flush(record);
+    h.detectChanges();
+    spyOn(TestBed.inject(MatDialog), 'open').and.returnValue({
+      afterClosed: () => of(true),
+    } as any);
+    const snack = spyOn(TestBed.inject(MatSnackBar), 'open');
+    edit.changeStatus(edit.record()!);
+    http.expectOne({ method: 'POST', url: path + '/archive' }).flush({ warningActiveCentres: 2 });
+    expect(snack.calls.mostRecent().args[0]).toContain('2 linked centres remain active.');
+    http.expectOne(path).flush({ ...record, status: 'ARCHIVED' });
   });
 
   it('reloads after a conflict and reuses the returned version for the next save', async () => {
@@ -231,27 +318,29 @@ describe('Record editor', () => {
     expect(c.form().pristine).toBeTrue();
   });
 
-  for (const r of ['ADMIN', 'STAFF', 'VIEWER'])
-    it('shows the correct Directory actions for ' + r, async () => {
-      role = r;
-      const h = await RouterTestingHarness.create();
-      await h.navigateByUrl('/directory/schools', Directory);
-      http
-        .expectOne((req) => req.url === '/api/v1/schools')
-        .flush({ content: [school], totalElements: 1, totalPages: 1, page: 0, size: 25 });
-      h.detectChanges();
-      const button = h.routeNativeElement!.querySelector<HTMLButtonElement>(
-        'button[aria-label^="Actions for"]',
-      );
-      if (r === 'VIEWER') {
-        expect(button).toBeNull();
-        return;
-      }
-      button!.click();
-      h.detectChanges();
-      expect(document.querySelector('a[href="/records/schools/12/edit"]')).not.toBeNull();
-      expect(document.querySelector('[role=menu]')?.textContent?.includes('Archive')).toBe(
-        r === 'ADMIN',
-      );
-    });
+  for (const type of ['schools', 'franchisees']) {
+    for (const r of ['ADMIN', 'STAFF', 'VIEWER'])
+      it('shows the correct ' + type + ' Directory actions for ' + r, async () => {
+        role = r;
+        const h = await RouterTestingHarness.create();
+        await h.navigateByUrl('/directory/' + type, Directory);
+        http
+          .expectOne((req) => req.url === '/api/v1/' + type)
+          .flush({ content: [school], totalElements: 1, totalPages: 1, page: 0, size: 25 });
+        h.detectChanges();
+        const button = h.routeNativeElement!.querySelector<HTMLButtonElement>(
+          'button[aria-label^="Actions for"]',
+        );
+        if (r === 'VIEWER') {
+          expect(button).toBeNull();
+          return;
+        }
+        button!.click();
+        h.detectChanges();
+        expect(document.querySelector('a[href="/records/' + type + '/12/edit"]')).not.toBeNull();
+        expect(document.querySelector('[role=menu]')?.textContent?.includes('Archive')).toBe(
+          r === 'ADMIN',
+        );
+      });
+  }
 });

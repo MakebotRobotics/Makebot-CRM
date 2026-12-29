@@ -52,6 +52,7 @@ public class MentorController {
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','STAFF','VIEWER')")
+    @Operation(summary = "Get a mentor", description = "Includes linked schools and centres with their saved role and start date.")
     public MentorDtos.Response get(@PathVariable Long id) { return service.response(id); }
 
     @PostMapping

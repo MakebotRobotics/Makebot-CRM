@@ -1,4 +1,4 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
@@ -11,8 +11,8 @@ import { School } from './forms';
   imports: [ReactiveFormsModule, MatAutocompleteModule, MatButtonModule],
   template: ` <div>
       <input
-        [attr.aria-label]="entity() === 'schools' ? 'School' : 'Centre'"
-        [placeholder]="entity() === 'schools' ? 'Search by school name' : 'Search by centre name'"
+        [attr.aria-label]="label()"
+        [placeholder]="'Search by ' + label().toLowerCase() + ' name'"
         [formControl]="search"
         [matAutocomplete]="schools"
       />
@@ -31,11 +31,15 @@ import { School } from './forms';
   ],
 })
 export class EntityTypeahead {
-  readonly entity = input<'schools' | 'centres'>('schools');
+  readonly entity = input<'schools' | 'centres' | 'franchisees'>('schools');
+  readonly label = computed(
+    () => ({ schools: 'School', centres: 'Centre', franchisees: 'Franchisee' })[this.entity()],
+  );
   readonly picked = output<School>();
   private http = inject(HttpClient);
   readonly search = new FormControl<string | School>('', { nonNullable: true });
   readonly selected = output<number | null>();
+  readonly unresolved = output<boolean>();
   readonly results = signal<School[]>([]);
   readonly status = signal('');
   display = (s: School | string | null) =>
@@ -50,6 +54,7 @@ export class EntityTypeahead {
           this.results.set([]);
           this.status.set('');
           this.selected.emit(typeof value === 'string' ? null : value.id);
+          this.unresolved.emit(typeof value === 'string' && !!value.trim());
           if (typeof value !== 'string') this.picked.emit(value);
           if (typeof value !== 'string' || !value.trim()) return EMPTY;
           this.status.set('Searching…');

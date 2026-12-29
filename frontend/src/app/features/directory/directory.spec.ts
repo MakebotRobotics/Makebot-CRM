@@ -104,4 +104,43 @@ describe('Directory', () => {
     expect(c.selection.count).toBe(2);
     http.verify();
   });
+  it('lists franchisees with server paging and includes them in quick search', async () => {
+    const h = await RouterTestingHarness.create();
+    const http = TestBed.inject(HttpTestingController);
+    await h.navigateByUrl(
+      '/directory/franchisees?territory=West&franchiseTier=MASTER&page=1&size=10&sort=name,asc',
+      Directory,
+    );
+    const list = http.expectOne((r) => r.url === '/api/v1/franchisees');
+    expect(list.request.params.get('territory')).toBe('West');
+    expect(list.request.params.get('franchiseTier')).toBe('MASTER');
+    expect(list.request.params.get('page')).toBe('1');
+    expect(list.request.params.get('size')).toBe('10');
+    expect(list.request.params.get('sort')).toBe('name,asc');
+    const franchisee = {
+      id: 17,
+      name: 'West Robotics',
+      city: 'Mumbai',
+      status: 'ACTIVE',
+      franchiseTier: 'MASTER',
+    };
+    list.flush({ content: [franchisee], totalElements: 11 });
+    h.detectChanges();
+    expect(h.routeNativeElement!.querySelector('[aria-current="page"]')?.textContent).toContain(
+      'Franchisees',
+    );
+    expect(
+      h.routeNativeElement!.querySelector('a[href="/profile/franchisees/17"]')?.textContent,
+    ).toContain('West Robotics');
+
+    const fixture = TestBed.createComponent(FilterBar);
+    fixture.componentRef.setInput('state', readState('centres', {}, false));
+    fixture.detectChanges();
+    const bar = fixture.componentInstance;
+    bar.quick.setValue('West');
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    http.expectOne('/api/v1/search?q=West').flush({ franchisees: [franchisee] });
+    expect(bar.hits()[0]).toEqual(jasmine.objectContaining({ group: 'franchisees', id: 17 }));
+    http.verify();
+  });
 });

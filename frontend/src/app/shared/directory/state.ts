@@ -1,13 +1,14 @@
 import { signal } from '@angular/core';
 import { Params } from '@angular/router';
-import { genders } from '../records/forms';
-export const types = ['students', 'schools', 'mentors', 'centres'] as const;
+import { franchiseTiers, genders } from '../records/forms';
+export const types = ['students', 'schools', 'mentors', 'centres', 'franchisees'] as const;
 export type Kind = (typeof types)[number];
 export const filters: Record<Kind, string[]> = {
   students: ['schoolId', 'centreId', 'city', 'grade', 'gender'],
   schools: ['city', 'state', 'board'],
   mentors: ['city', 'specialisation', 'schoolId', 'centreId'],
-  centres: ['city', 'state', 'centreType'],
+  centres: ['city', 'state', 'centreType', 'franchiseeId'],
+  franchisees: ['city', 'state', 'territory', 'franchiseTier'],
 };
 export interface Row {
   id: number;
@@ -23,6 +24,19 @@ export interface Row {
   board?: string;
   centreType?: string;
   specialisation?: string;
+  franchiseeName?: string | null;
+  franchiseCode?: string | null;
+  franchiseTier?: string | null;
+  territory?: string | null;
+}
+export interface LifecycleResult {
+  warningActiveCentres?: number;
+}
+export function archiveWarning(result: LifecycleResult | null) {
+  const count = result?.warningActiveCentres;
+  return count && count > 0
+    ? ` ${count} linked ${count === 1 ? 'centre remains active' : 'centres remain active'}.`
+    : '';
 }
 export interface Page {
   content: Row[];
@@ -36,7 +50,7 @@ export interface State {
   size: number;
   sort: string;
 }
-export function nameOf(r: Row) {
+export function nameOf(r: Pick<Row, 'name' | 'firstName' | 'lastName'>) {
   return r.name || [r.firstName, r.lastName].filter(Boolean).join(' ');
 }
 export function readState(type: Kind, p: Params, admin: boolean): State {
@@ -46,7 +60,8 @@ export function readState(type: Kind, p: Params, admin: boolean): State {
     if (
       !value ||
       (key.endsWith('Id') && !/^[1-9]\d{0,17}$/.test(value)) ||
-      (key === 'gender' && !genders.some((g) => g === value))
+      (key === 'gender' && !genders.some((g) => g === value)) ||
+      (key === 'franchiseTier' && !franchiseTiers.some((tier) => tier === value))
     )
       continue;
     selected[key] = value;
