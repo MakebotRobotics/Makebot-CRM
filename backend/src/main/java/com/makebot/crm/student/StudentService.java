@@ -15,7 +15,6 @@ import com.makebot.crm.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -70,7 +69,7 @@ public class StudentService {
     private School resolveSchool(Long id){if(id==null)return null;School s=schools.findById(id).orElseThrow(()->new ResourceNotFoundException("School not found: "+id));if(s.getStatus()!=ContactStatus.ACTIVE)throw new BusinessRuleException("Archived schools cannot be assigned");return s;}
     private Student save(Student s){try{return students.saveAndFlush(s);}catch(DataIntegrityViolationException e){throw new DuplicateException(null);}}
     private com.makebot.crm.user.User currentUser(Authentication a){return users.findByEmailIgnoreCase(a.getName()).orElseThrow(()->new ResourceNotFoundException("Logged-in user not found"));}
-    private void apply(Student s,StudentDtos.Create r){s.setFirstName(r.firstName().trim());s.setLastName(r.lastName());s.setEmail(r.email());s.setPhone(r.phone());s.setDateOfBirth(r.dateOfBirth());s.setGender(r.gender());s.setGradeClass(r.gradeClass());s.setParentName(r.parentName());s.setParentEmail(r.parentEmail());s.setParentPhone(r.parentPhone());s.setAddressLine(r.address());s.setCity(r.city());s.setState(r.state());s.setNotes(r.notes());s.setCustomFields(new HashMap<>());}
+    private void apply(Student s,StudentDtos.Create r){s.setFirstName(r.firstName().trim());s.setLastName(r.lastName());s.setEmail(r.email());s.setPhone(r.phone());s.setDateOfBirth(r.dateOfBirth());s.setGender(r.gender());s.setGradeClass(r.gradeClass());s.setParentName(r.parentName());s.setParentEmail(r.parentEmail());s.setParentPhone(r.parentPhone());s.setAddressLine(r.address());s.setCity(r.city());s.setState(r.state());s.setNotes(r.notes());}
     private void apply(Student s,StudentDtos.Update r){apply(s,new StudentDtos.Create(r.firstName(),r.lastName(),r.email(),r.phone(),r.dateOfBirth(),r.gender(),r.gradeClass(),r.parentName(),r.parentEmail(),r.parentPhone(),r.schoolId(),r.address(),r.city(),r.state(),r.notes(),null));}
     private String displayName(String f,String l){return(f.trim()+(l==null||l.isBlank()?"":" "+l.trim())).trim();}
     private Map<String,Object> values(Student s){return Map.of("id",s.getId(),"name",s.getDisplayName(),"email",Objects.toString(s.getEmail(),""),"status",s.getStatus().name());}

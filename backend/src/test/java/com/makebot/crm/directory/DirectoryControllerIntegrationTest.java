@@ -1,6 +1,8 @@
 package com.makebot.crm.directory;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -11,6 +13,8 @@ import com.makebot.crm.user.Role;
 import com.makebot.crm.user.User;
 import com.makebot.crm.user.UserRepository;
 import java.util.Optional;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import java.util.TimeZone;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -153,6 +157,62 @@ class DirectoryControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(body)))
                 .andExpect(status().isCreated()).andReturn().getResponse();
         return objectMapper.readTree(response.getContentAsString()).get("id").asLong();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"schools", "centres", "mentors", "students"})
+    void phoneUpdatePreservesCustomFields(String type) throws Exception {
+        String bearer = "Bearer " + adminToken();
+        String path = "/api/v1/" + type;
+        var body = objectMapper.createObjectNode();
+        if (type.equals("schools") || type.equals("centres")) {
+            body.put("name", "Greenwood Academy");
+        } else {
+            body.put("firstName", "Asha");
+        }
+        body.put("email", "asha@example.com").put("phone", "9876543210");
+        var response = mvc.perform(post(path).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        var created = objectMapper.readTree(response.getContentAsString());
+        long id = created.required("id").asLong();
+
+        // Seed only the disposable test database: not all create DTOs accept custom fields.
+        var original = objectMapper.readTree("""
+                {"region":"West","preferences":{"robotics":true},"groups":[1,2]}
+                """);
+        jdbc.update("update contacts set custom_fields = cast(? as jsonb) where id = ?", original.toString(), id);
+        body.put("phone", "9876543211").put("version", created.required("version").asLong());
+        mvc.perform(put(path + "/{id}", id).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.phone").value("9876543211"));
+        assertEquals(original, storedCustomFields(id));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"schools", "centres"})
+    void explicitCustomFieldsReplaceExistingValues(String type) throws Exception {
+        String bearer = "Bearer " + adminToken();
+        String path = "/api/v1/" + type;
+        var body = objectMapper.createObjectNode().put("name", "Greenwood Academy");
+        body.putObject("customFields").put("region", "West");
+        var response = mvc.perform(post(path).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+                .andExpect(status().isCreated()).andReturn().getResponse();
+        var created = objectMapper.readTree(response.getContentAsString());
+        long id = created.required("id").asLong();
+        assertEquals(body.get("customFields"), storedCustomFields(id));
+        body.put("version", created.required("version").asLong());
+        body.putObject("customFields").put("district", "Mumbai");
+        mvc.perform(put(path + "/{id}", id).header("Authorization", bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+                .andExpect(status().isOk());
+        assertEquals(body.get("customFields"), storedCustomFields(id));
+    }
+
+    private JsonNode storedCustomFields(long id) throws Exception {
+        return objectMapper.readTree(jdbc.queryForObject(
+                "select custom_fields::text from contacts where id = ?", String.class, id));
     }
 
     private String adminToken() throws Exception { return loginToken("admin@example.com", "AdminPass123!"); }

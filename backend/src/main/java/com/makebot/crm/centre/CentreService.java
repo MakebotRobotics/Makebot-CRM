@@ -16,7 +16,11 @@ import com.makebot.crm.audit.AuditService; import com.makebot.crm.common.excepti
  private void checkDuplicate(String n,String city){centres.findDuplicate(n,city,ContactStatus.ACTIVE).ifPresent(x->{throw new DuplicateException(x.getId());});} private void checkDuplicateExcept(String n,String city,Long id){centres.findDuplicate(n,city,ContactStatus.ACTIVE).filter(x->!x.getId().equals(id)).ifPresent(x->{throw new DuplicateException(x.getId());});}
  private Centre save(Centre c){try{return centres.saveAndFlush(c);}catch(DataIntegrityViolationException e){throw new DuplicateException(null);}}
  private com.makebot.crm.user.User currentUser(Authentication a){return users.findByEmailIgnoreCase(a.getName()).orElseThrow(()->new ResourceNotFoundException("Logged-in user not found"));}
- private void apply(Centre c,CentreDtos.Create r){c.setCentreType(r.centreType());c.setEmail(r.email());c.setPhone(r.phone());c.setAddressLine(r.address());c.setCity(r.city());c.setState(r.state());c.setPostalCode(r.pinCode());c.setManagerName(r.managerName());c.setNotes(r.notes());c.setCustomFields(r.customFields()==null?new HashMap<>():r.customFields());}
+ private void apply(Centre c,CentreDtos.Create r){c.setCentreType(r.centreType());c.setEmail(r.email());c.setPhone(r.phone());c.setAddressLine(r.address());c.setCity(r.city());c.setState(r.state());c.setPostalCode(r.pinCode());c.setManagerName(r.managerName());c.setNotes(r.notes());
+     if (r.customFields() != null) {
+         c.setCustomFields(r.customFields());
+     }
+ }
  private void apply(Centre c,CentreDtos.Update r){apply(c,new CentreDtos.Create(r.name(),r.centreType(),r.email(),r.phone(),r.address(),r.city(),r.state(),r.pinCode(),r.managerName(),r.notes(),r.customFields()));}
  private Map<String,Object> values(Centre c){return Map.of("id",c.getId(),"name",c.getDisplayName(),"email",Objects.toString(c.getEmail(),""),"city",Objects.toString(c.getCity(),""),"status",c.getStatus().name());} private String norm(String x){return x==null?null:x.trim().toLowerCase();}
 }

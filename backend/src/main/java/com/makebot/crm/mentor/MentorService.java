@@ -14,7 +14,6 @@ import com.makebot.crm.school.SchoolRepository;
 import com.makebot.crm.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -182,7 +181,7 @@ public class MentorService {
     private void checkDuplicate(String email) { mentors.findActiveByEmail(email, ContactStatus.ACTIVE).ifPresent(x -> { throw new DuplicateException(x.getId()); }); }
     private Mentor save(Mentor mentor) { try { return mentors.saveAndFlush(mentor); } catch (DataIntegrityViolationException ex) { throw new DuplicateException(null); } }
     private com.makebot.crm.user.User currentUser(Authentication auth) { return users.findByEmailIgnoreCase(auth.getName()).orElseThrow(() -> new ResourceNotFoundException("Logged-in user not found")); }
-    private void apply(Mentor mentor, MentorDtos.Create r) { mentor.setFirstName(r.firstName().trim()); mentor.setLastName(r.lastName()); mentor.setEmail(r.email()); mentor.setPhone(r.phone()); mentor.setDesignation(r.designation()); mentor.setSpecialisation(r.specialisation()); mentor.setExperienceYears(r.experienceYears()); mentor.setCity(r.city()); mentor.setNotes(r.notes()); mentor.setCustomFields(new HashMap<>()); }
+    private void apply(Mentor mentor, MentorDtos.Create r) { mentor.setFirstName(r.firstName().trim()); mentor.setLastName(r.lastName()); mentor.setEmail(r.email()); mentor.setPhone(r.phone()); mentor.setDesignation(r.designation()); mentor.setSpecialisation(r.specialisation()); mentor.setExperienceYears(r.experienceYears()); mentor.setCity(r.city()); mentor.setNotes(r.notes()); }
     private void apply(Mentor mentor, MentorDtos.Update r) { apply(mentor, new MentorDtos.Create(r.firstName(), r.lastName(), r.email(), r.phone(), r.designation(), r.specialisation(), r.experienceYears(), r.city(), r.notes(), null, null)); }
     private String displayName(String first, String last) { return (first.trim() + (last == null || last.isBlank() ? "" : " " + last.trim())).trim(); }
     private Map<String, Object> values(Mentor mentor) { return Map.of("id", mentor.getId(), "name", mentor.getDisplayName(), "email", mentor.getEmail(), "status", mentor.getStatus().name()); }

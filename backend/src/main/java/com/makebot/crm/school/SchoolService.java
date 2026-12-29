@@ -24,7 +24,11 @@ import org.springframework.dao.DataIntegrityViolationException; import org.sprin
  private void checkDuplicate(String n,String c){schools.findDuplicate(n,c,ContactStatus.ACTIVE).ifPresent(x->{throw new DuplicateException(x.getId());});} private void checkDuplicateExcept(String n,String c,Long id){schools.findDuplicate(n,c,ContactStatus.ACTIVE).filter(x->!x.getId().equals(id)).ifPresent(x->{throw new DuplicateException(x.getId());});}
  private School save(School s){try{return schools.saveAndFlush(s);}catch(DataIntegrityViolationException e){throw new DuplicateException(null);}}
  private com.makebot.crm.user.User currentUser(Authentication a){return users.findByEmailIgnoreCase(a.getName()).orElseThrow(()->new ResourceNotFoundException("Logged-in user not found"));}
- private void apply(School s,SchoolDtos.Create r){s.setBoard(r.board());s.setEmail(r.email());s.setPhone(r.phone());s.setAddressLine(r.address());s.setCity(r.city());s.setState(r.state());s.setPostalCode(r.pinCode());s.setWebsite(r.website());s.setNotes(r.notes());s.setCustomFields(r.customFields()==null?new HashMap<>():r.customFields());}
+ private void apply(School s,SchoolDtos.Create r){s.setBoard(r.board());s.setEmail(r.email());s.setPhone(r.phone());s.setAddressLine(r.address());s.setCity(r.city());s.setState(r.state());s.setPostalCode(r.pinCode());s.setWebsite(r.website());s.setNotes(r.notes());
+     if (r.customFields() != null) {
+         s.setCustomFields(r.customFields());
+     }
+ }
  private void apply(School s,SchoolDtos.Update r){apply(s,new SchoolDtos.Create(r.name(),r.board(),r.email(),r.phone(),r.address(),r.city(),r.state(),r.pinCode(),r.website(),r.notes(),r.customFields()));}
  private Map<String,Object> values(School s){return Map.of("id",s.getId(),"name",s.getDisplayName(),"email",Objects.toString(s.getEmail(),""),"city",Objects.toString(s.getCity(),""),"status",s.getStatus().name());} private String norm(String x){return x==null?null:x.trim().toLowerCase();}
 }
