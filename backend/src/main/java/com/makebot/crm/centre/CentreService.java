@@ -1,12 +1,15 @@
 package com.makebot.crm.centre;
 import com.makebot.crm.audit.AuditService; import com.makebot.crm.common.exception.*; import com.makebot.crm.contact.*; import com.makebot.crm.user.UserRepository; import jakarta.servlet.http.HttpServletRequest; import java.time.Instant; import java.util.*; import org.springframework.dao.DataIntegrityViolationException; import org.springframework.data.domain.*; import org.springframework.jdbc.core.JdbcTemplate; import org.springframework.security.core.Authentication; import org.springframework.stereotype.Service; import org.springframework.transaction.annotation.Transactional;
 @Service public class CentreService {
+ private final com.makebot.crm.franchisee.FranchiseeRepository owners;
  private final CentreRepository centres; private final UserRepository users; private final AuditService audit; private final CentreMapper mapper; private final JdbcTemplate jdbc;
- public CentreService(CentreRepository c,UserRepository u,AuditService a,CentreMapper m,JdbcTemplate j){centres=c;users=u;audit=a;mapper=m;jdbc=j;}
- public PageResponse<CentreDtos.Response> list(String q,String city,String state,String centreType,ContactStatus status,Pageable pageable){Page<Centre> page=centres.findAll(ContactSpecifications.<Centre>filter(q, city, state, status)
-         .and(ContactSpecifications.matchesText("centreType", centreType)),pageable);return new PageResponse<>(page.getContent().stream().map(mapper::toResponse).toList(),page.getNumber(),page.getSize(),page.getTotalElements(),page.getTotalPages());}
- public List<Long> matchingIds(String q,String city,String state,String centreType,ContactStatus status,int max){return centres.findAll(ContactSpecifications.<Centre>filter(q, city, state, status)
-         .and(ContactSpecifications.matchesText("centreType", centreType)),PageRequest.of(0,max,Sort.by("id").ascending())).stream().map(Centre::getId).toList();}
+ public CentreService(CentreRepository c,UserRepository u,AuditService a,CentreMapper m,JdbcTemplate j,com.makebot.crm.franchisee.FranchiseeRepository owners){this.owners=owners;centres=c;users=u;audit=a;mapper=m;jdbc=j;}
+ public PageResponse<CentreDtos.Response> list(String q,String city,String state,String centreType,Long franchiseeId,ContactStatus status,Pageable pageable){Page<Centre> page=centres.findAll(ContactSpecifications.<Centre>filter(q, city, state, status)
+         .and(ContactSpecifications.matchesText("centreType", centreType))
+         .and((root,query,cb)->franchiseeId==null?cb.conjunction():cb.equal(root.get("franchisee").get("id"),franchiseeId)),pageable);return new PageResponse<>(page.getContent().stream().map(mapper::toResponse).toList(),page.getNumber(),page.getSize(),page.getTotalElements(),page.getTotalPages());}
+ public List<Long> matchingIds(String q,String city,String state,String centreType,Long franchiseeId,ContactStatus status,int max){return centres.findAll(ContactSpecifications.<Centre>filter(q, city, state, status)
+         .and(ContactSpecifications.matchesText("centreType", centreType))
+         .and((root,query,cb)->franchiseeId==null?cb.conjunction():cb.equal(root.get("franchisee").get("id"),franchiseeId)),PageRequest.of(0,max,Sort.by("id").ascending())).stream().map(Centre::getId).toList();}
  public Centre get(Long id){return centres.findById(id).orElseThrow(()->new ResourceNotFoundException("Centre not found: "+id));}
  @Transactional public CentreDtos.Response create(CentreDtos.Create r,Authentication auth,HttpServletRequest req){checkDuplicate(r.name(),r.city());Centre c=new Centre();apply(c,r);c.setDisplayName(r.name().trim());c.setCreatedBy(currentUser(auth));c.setUpdatedBy(c.getCreatedBy());Centre saved=save(c);audit.record("CREATE","CENTRE",saved.getId(),null,values(saved),auth,req);return mapper.toResponse(saved);}
  @Transactional public CentreDtos.Response update(Long id,CentreDtos.Update r,Authentication auth,HttpServletRequest req){Centre c=get(id);if(!Objects.equals(c.getVersion(),r.version()))throw new ConcurrentModificationAppException();if(!r.name().equalsIgnoreCase(c.getDisplayName())||!Objects.equals(norm(r.city()),norm(c.getCity())))checkDuplicateExcept(r.name(),r.city(),id);Map<String,Object> old=values(c);apply(c,r);c.setDisplayName(r.name().trim());c.setUpdatedBy(currentUser(auth));Centre saved=save(c);audit.record("UPDATE","CENTRE",id,old,values(saved),auth,req);return mapper.toResponse(saved);}
@@ -16,11 +19,15 @@ import com.makebot.crm.audit.AuditService; import com.makebot.crm.common.excepti
  private void checkDuplicate(String n,String city){centres.findDuplicate(n,city,ContactStatus.ACTIVE).ifPresent(x->{throw new DuplicateException(x.getId());});} private void checkDuplicateExcept(String n,String city,Long id){centres.findDuplicate(n,city,ContactStatus.ACTIVE).filter(x->!x.getId().equals(id)).ifPresent(x->{throw new DuplicateException(x.getId());});}
  private Centre save(Centre c){try{return centres.saveAndFlush(c);}catch(DataIntegrityViolationException e){throw new DuplicateException(null);}}
  private com.makebot.crm.user.User currentUser(Authentication a){return users.findByEmailIgnoreCase(a.getName()).orElseThrow(()->new ResourceNotFoundException("Logged-in user not found"));}
- private void apply(Centre c,CentreDtos.Create r){c.setCentreType(r.centreType());c.setEmail(r.email());c.setPhone(r.phone());c.setAddressLine(r.address());c.setCity(r.city());c.setState(r.state());c.setPostalCode(r.pinCode());c.setManagerName(r.managerName());c.setNotes(r.notes());
+ private void apply(Centre c,CentreDtos.Create r){if(r.franchiseeId()==null)c.setFranchisee(null);
+     else if(c.getFranchisee()==null||!r.franchiseeId().equals(c.getFranchisee().getId()))
+         c.setFranchisee(owners.findById(r.franchiseeId()).filter(f->f.getStatus()==ContactStatus.ACTIVE)
+             .orElseThrow(()->new BusinessRuleException("Select an active franchisee")));
+     c.setCentreType(r.centreType());c.setEmail(r.email());c.setPhone(r.phone());c.setAddressLine(r.address());c.setCity(r.city());c.setState(r.state());c.setPostalCode(r.pinCode());c.setManagerName(r.managerName());c.setNotes(r.notes());
      if (r.customFields() != null) {
          c.setCustomFields(r.customFields());
      }
  }
- private void apply(Centre c,CentreDtos.Update r){apply(c,new CentreDtos.Create(r.name(),r.centreType(),r.email(),r.phone(),r.address(),r.city(),r.state(),r.pinCode(),r.managerName(),r.notes(),r.customFields()));}
- private Map<String,Object> values(Centre c){return Map.of("id",c.getId(),"name",c.getDisplayName(),"email",Objects.toString(c.getEmail(),""),"city",Objects.toString(c.getCity(),""),"status",c.getStatus().name());} private String norm(String x){return x==null?null:x.trim().toLowerCase();}
+ private void apply(Centre c,CentreDtos.Update r){apply(c,new CentreDtos.Create(r.name(),r.centreType(),r.email(),r.phone(),r.address(),r.city(),r.state(),r.pinCode(),r.managerName(),r.notes(),r.franchiseeId(),r.customFields()));}
+ private Map<String,Object> values(Centre c){return Map.of("id",c.getId(),"name",c.getDisplayName(),"email",Objects.toString(c.getEmail(),""),"city",Objects.toString(c.getCity(),""),"status",c.getStatus().name(),"franchiseeId",c.getFranchisee()==null?"":c.getFranchisee().getId());} private String norm(String x){return x==null?null:x.trim().toLowerCase();}
 }

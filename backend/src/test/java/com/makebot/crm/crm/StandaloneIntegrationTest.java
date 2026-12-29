@@ -1,0 +1,85 @@
+package com.makebot.crm.crm;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.makebot.crm.user.Role;
+import com.makebot.crm.user.User;
+import com.makebot.crm.user.UserRepository;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TimeZone;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.testcontainers.containers.PostgreSQLContainer;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class StandaloneIntegrationTest {
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16")
+            .withDatabaseName("makebot_crm").withUsername("postgres").withPassword("postgres");
+    static { TimeZone.setDefault(TimeZone.getTimeZone("UTC")); POSTGRES.start(); }
+    @AfterAll static void stopPostgres() { POSTGRES.stop(); }
+    @DynamicPropertySource static void properties(DynamicPropertyRegistry r) {
+        r.add("spring.datasource.url", POSTGRES::getJdbcUrl); r.add("spring.datasource.username", POSTGRES::getUsername);
+        r.add("spring.datasource.password", POSTGRES::getPassword);
+        r.add("JWT_SECRET", () -> "integration-test-secret-key-2026-long-enough");
+        r.add("APP_ADMIN_EMAIL", () -> "admin@example.com"); r.add("APP_ADMIN_PASSWORD", () -> "AdminPass123!");
+        r.add("APP_ADMIN_NAME", () -> "Administrator");
+    }
+    @Autowired MockMvc mvc; @Autowired ObjectMapper mapper; @Autowired UserRepository users;
+    @Autowired PasswordEncoder encoder; @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    private String token;
+    @BeforeEach void setup() throws Exception {
+        jdbc.execute("truncate contacts, tags, crm_tasks, audit_logs restart identity cascade");
+        token="Bearer "+adminToken();
+    }
+    private ResultActions call(String method,String path,Object body)throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+            .request(org.springframework.http.HttpMethod.valueOf(method),"/api/v1/"+path)
+            .header("Authorization",token).contentType(MediaType.APPLICATION_JSON)
+            .content(mapper.writeValueAsBytes(body)));
+    }
+    private long createId(String path,Object data)throws Exception {
+        return idOf(call("POST",path,data).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+    }
+    @Test void franchiseLifecycle() throws Exception {
+        long id=createId("franchisees",Map.of("name","Dadar Robotics","city","Mumbai","franchiseCode","MH-01","franchiseTier","MASTER"));
+        String path="franchisees/"+id;
+        call("POST","franchisees",Map.of("name","Other","franchiseCode","mh-01")).andExpect(status().isConflict());
+        call("POST","franchisees",Map.of("name","DADAR ROBOTICS","city","mumbai")).andExpect(status().isConflict());
+        call("PUT",path,Map.of("name","Dadar","version",88)).andExpect(status().isConflict());
+        call("GET","lookups/franchisees?q=Dadar",null).andExpect(jsonPath("$[0].franchiseCode").value("MH-01"));
+        call("GET","search?q=Dadar",null).andExpect(jsonPath("$.franchisees[0].id").value(id));
+        call("POST","directory/franchisees/ids",Map.of("filters",Map.of("franchiseTier","MASTER"))).andExpect(jsonPath("$.count").value(1));
+        createId("centres",Map.of("name","Andheri","franchiseeId",id));
+        call("GET",path+"/centres",null).andExpect(jsonPath("$.content[0].franchiseeName").value("Dadar Robotics"));
+        call("POST",path+"/archive",null).andExpect(jsonPath("$.warningActiveCentres").value(1));
+        call("GET","centres?franchiseeId="+id,null).andExpect(jsonPath("$.totalElements").value(1));
+        call("POST","centres",Map.of("name","Bandra","franchiseeId",id)).andExpect(status().isUnprocessableEntity());
+        call("POST",path+"/restore",null).andExpect(status().isOk());
+    }
+
+    private long idOf(String body)throws Exception{return mapper.readTree(body).get("id").asLong();}
+    private String adminToken()throws Exception{return login("admin@example.com","AdminPass123!");}
+    private String login(String email,String password)throws Exception{String body=mapper.writeValueAsString(Map.of("email",email,"password",password)); JsonNode json=mapper.readTree(mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()); return json.get("accessToken").asText();}
+    private void ensureUser(String email,String password,Role role){Optional<User> existing=users.findByEmailIgnoreCase(email);if(existing.isEmpty())users.save(new User(email,encoder.encode(password),email,role));}
+}
