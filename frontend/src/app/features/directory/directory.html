@@ -1,0 +1,61 @@
+<div class="heading">
+  <app-page-header title="Directory" />
+  @if (role === 'ADMIN' || role === 'STAFF') {
+    <a mat-flat-button routerLink="/add">Add</a>
+  }
+</div>
+<div class="tabs" aria-label="Record types">
+  @for (t of types; track t) {
+    <a [routerLink]="['/directory', t]" [attr.aria-current]="state().type === t ? 'page' : null">{{
+      t | titlecase
+    }}</a>
+  }
+</div>
+<section class="card">
+  @for (t of [state().type]; track t) {
+    <app-filter-bar [state]="state()" [admin]="admin" (change)="update({ filters: $event })" />
+  }
+  @if (selection.count) {
+    <div class="bulk">
+      <strong>{{ selection.count }} selected</strong
+      ><button mat-button (click)="clear()">Clear selection</button>
+      @for (label of ['Export to Excel', 'Send email']; track label) {
+        <span tabindex="0" matTooltip="Coming in a later phase"
+          ><button mat-stroked-button disabled>{{ label }}</button></span
+        >
+      }
+    </div>
+  }
+  @if (page(); as result) {
+    @if (full() && !selection.matching()) {
+      <div class="banner">
+        {{ result.content.length }} selected on this page.
+        <button mat-button [disabled]="pending()" (click)="all()">
+          {{ pending() ? 'Selecting…' : 'Select all ' + result.totalElements + ' matching' }}
+        </button>
+      </div>
+    }
+    @if (!result.content.length) {
+      <app-empty-state message="No matching records. Try another search or clear the filters." />
+    }
+    <app-data-table
+      [data]="result"
+      [state]="state()"
+      [admin]="admin"
+      [selection]="selection"
+      [pending]="pending()"
+      (view)="view($event)"
+      (action)="confirm($event)"
+      (sorted)="update({ sort: $event.direction ? $event.active + ',' + $event.direction : '' })"
+      (paged)="update({ page: $event.pageIndex, size: $event.pageSize })"
+    />
+  } @else if (error()) {
+    <p role="alert">{{ error() }} <button mat-button (click)="reload.next()">Retry</button></p>
+  } @else {
+    <div role="status" aria-label="Loading records">
+      @for (i of [1, 2, 3, 4, 5]; track i) {
+        <div class="skeleton"></div>
+      }
+    </div>
+  }
+</section>

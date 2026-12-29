@@ -32,7 +32,8 @@ export class Shell {
       startWith(null),
       map(
         () =>
-          navigation.find((n) => this.router.url.split(/[?#]/)[0] === '/' + n.path)?.title ??
+          navigation.find((n) => this.router.url.split(/[/?#]/)[1] === n.path)?.title ??
+          (this.router.url.startsWith('/profile/') ? 'Record' : undefined) ??
           'Dashboard',
       ),
     ),

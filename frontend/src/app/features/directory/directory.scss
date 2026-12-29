@@ -1,0 +1,50 @@
+.heading,
+.tabs,
+.bulk,
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.heading {
+  justify-content: space-between;
+}
+.tabs {
+  margin-bottom: 18px;
+  border-bottom: 1px solid #cfdaea;
+}
+.tabs a {
+  color: #445b78;
+  text-decoration: none;
+  font-weight: 600;
+  padding: 12px 8px;
+}
+.tabs [aria-current] {
+  border-bottom: 3px solid #1768cd;
+  color: #1258ae;
+}
+.bulk,
+.banner {
+  padding: 10px 14px;
+  margin-top: 14px;
+  background: #eaf3ff;
+  border-radius: 10px;
+  color: #1a457c;
+}
+.bulk button:disabled {
+  pointer-events: none;
+}
+.skeleton {
+  height: 38px;
+  border-radius: 8px;
+  margin-top: 14px;
+  background: linear-gradient(90deg, #eff3f9, #fafbfd, #eff3f9);
+}
+.card {
+  padding: clamp(12px, 2vw, 26px);
+}
+app-data-table {
+  display: block;
+  margin-top: 14px;
+}

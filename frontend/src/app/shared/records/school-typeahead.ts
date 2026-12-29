@@ -1,4 +1,4 @@
-import { Component, inject, output, signal } from '@angular/core';
+import { Component, inject, input, output, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
@@ -7,12 +7,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, catchError, switchMap, timer } from 'rxjs';
 import { School } from './forms';
 @Component({
-  selector: 'app-school-typeahead',
+  selector: 'app-school-typeahead, app-entity-typeahead',
   imports: [ReactiveFormsModule, MatAutocompleteModule, MatButtonModule],
   template: ` <div>
       <input
-        aria-label="School"
-        placeholder="Search by school name"
+        [attr.aria-label]="entity() === 'schools' ? 'School' : 'Centre'"
+        [placeholder]="entity() === 'schools' ? 'Search by school name' : 'Search by centre name'"
         [formControl]="search"
         [matAutocomplete]="schools"
       />
@@ -30,7 +30,9 @@ import { School } from './forms';
     'div{display:flex;align-items:center}input{min-width:0;flex:1;padding:12px;border:1px solid #adbbcd;border-radius:8px;font:inherit}',
   ],
 })
-export class SchoolTypeahead {
+export class EntityTypeahead {
+  readonly entity = input<'schools' | 'centres'>('schools');
+  readonly picked = output<School>();
   private http = inject(HttpClient);
   readonly search = new FormControl<string | School>('', { nonNullable: true });
   readonly selected = output<number | null>();
@@ -48,14 +50,17 @@ export class SchoolTypeahead {
           this.results.set([]);
           this.status.set('');
           this.selected.emit(typeof value === 'string' ? null : value.id);
+          if (typeof value !== 'string') this.picked.emit(value);
           if (typeof value !== 'string' || !value.trim()) return EMPTY;
           this.status.set('Searching…');
           return timer(300).pipe(
             switchMap(() =>
-              this.http.get<School[]>('/api/v1/lookups/schools', { params: { q: value.trim() } }),
+              this.http.get<School[]>('/api/v1/lookups/' + this.entity(), {
+                params: { q: value.trim() },
+              }),
             ),
             catchError(() => {
-              this.status.set('Could not load schools. Try again.');
+              this.status.set('Could not load ' + this.entity() + '. Try again.');
               return EMPTY;
             }),
           );
@@ -64,7 +69,8 @@ export class SchoolTypeahead {
       )
       .subscribe((rows) => {
         this.results.set(rows);
-        this.status.set(rows.length ? '' : 'No schools found');
+        this.status.set(rows.length ? '' : 'No ' + this.entity() + ' found');
       });
   }
 }
+export { EntityTypeahead as SchoolTypeahead };
