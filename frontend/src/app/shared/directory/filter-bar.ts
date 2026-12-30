@@ -113,9 +113,14 @@ interface Hit {
       .tools input {
         flex: 1;
         min-width: 150px;
+        padding-left: 36px;
+        background: white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235a7186' stroke-width='2'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='m15 15 6 6'/%3E%3C/svg%3E") no-repeat 11px center / 16px;
       }
       .panel {
-        margin-top: 16px;
+        margin-top: 12px;
+        padding: 15px;
+        background: #f6f9fb;
+        border-radius: 9px;
         align-items: end;
       }
       .panel label {
@@ -126,10 +131,10 @@ interface Hit {
       }
       input,
       select {
-        padding: 11px;
-        border: 1px solid #bac9df;
+        padding: 10px;
+        border: 1px solid #cbd6e0;
         border-radius: 8px;
-        font: inherit;
+        font: 14px/1.4 "Segoe UI", Arial, sans-serif;
         background: white;
         color: #183454;
       }
@@ -137,9 +142,11 @@ interface Hit {
         margin-top: 12px;
       }
       .chips button:not([mat-button]) {
-        background: #e6f0ff;
-        color: #174f98;
-        padding: 8px 14px;
+        background: #e3f4ef;
+        color: #096559;
+        font: 500 13px/1.4 "Segoe UI", Arial, sans-serif;
+        padding: 6px 12px;
+        cursor: pointer;
         border: none;
         border-radius: 22px;
         cursor: pointer;

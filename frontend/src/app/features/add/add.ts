@@ -8,12 +8,12 @@ import { DynamicForm } from '../../shared/records/dynamic-form';
 import { PageHeader } from '../../shared/components';
 @Component({
   imports: [PageHeader, DynamicForm],
-  template: ` <app-page-header title="Choose a record type" />
+  template: ` <app-page-header title="Add record" />
+    <h2>Record type</h2>
     <div class="choices">
       @for (type of types; track type) {
         <button [disabled]="busy()" [attr.aria-pressed]="kind() === type" (click)="kind.set(type)">
           {{ type }}
-          <small>{{ kind() === type ? 'Selected' : 'Select' }}</small>
         </button>
       }
     </div>
@@ -41,38 +41,38 @@ import { PageHeader } from '../../shared/components';
       :host {
         display: block;
         max-width: 980px;
+        margin: 0 auto;
       }
       .choices {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-        gap: 12px;
+        grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+        gap: 5px;
+        background: #e7ecf1;
+        border-radius: 10px;
+        padding: 4px;
         margin-bottom: 22px;
       }
       button {
-        font: 600 18px Arial;
+        font: 600 14px "Segoe UI", sans-serif;
         color: #183454;
-        padding: 20px;
-        text-align: left;
-        border-radius: 12px;
-        border: 1px solid #ccd7e6;
-        background: white;
+        padding: 11px;
+        border-radius: 7px;
+        border: 1px solid transparent;
+        background: transparent;
         cursor: pointer;
       }
       button[aria-pressed='true'] {
-        background: #e7f1ff;
-        color: #1254aa;
-        box-shadow: inset 0 0 0 2px #236ad3;
+        background: white;
+        color: #086c61;
+        border-color: #c9dedb;
+        box-shadow: 0 1px 3px #16333f12;
       }
       button:disabled {
         color: #62738a;
         background: #edf1f6;
         cursor: default;
       }
-      small {
-        display: block;
-        font: 14px Arial;
-        margin-top: 8px;
-      }
+      button:enabled:hover { color: #07695d; background: #f5fffc; }
       @media (max-width: 650px) {
         .choices {
           grid-template-columns: 1fr 1fr;

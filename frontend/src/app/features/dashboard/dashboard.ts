@@ -13,7 +13,7 @@ interface Summary {
   recent: { id: number; type: string; name: string; createdAt: string }[];
   emailStats: { campaigns: number; sent: number; failed: number };
 }
-@Component({
+@Component({ selector: 'app-contact-overview',
   imports: [PageHeader, StatCard, EmptyState, MatButtonModule, RouterLink, DatePipe, TitleCasePipe],
   template: ` <app-page-header title="Overview" />
     <div class="actions">
@@ -79,3 +79,4 @@ export class Dashboard {
       .subscribe({ next: (s) => this.data.set(s), error: (e) => this.error.set(friendlyError(e)) });
   }
 }
+

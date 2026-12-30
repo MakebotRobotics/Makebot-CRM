@@ -128,13 +128,27 @@ export class StatusChip {
     `
       .scroll {
         overflow: auto;
+        border: 1px solid var(--crm-line);
+        border-radius: 9px;
       }
+      .mat-mdc-header-row {
+        background: #f5f8fa;
+        color: #475e74;
+        height: 44px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .mat-mdc-header-cell, .mat-mdc-cell { border-bottom-color: #e6ebef; }
+      .mat-mdc-cell { font-size: 14px; color: #2b4157; }
+      .mat-mdc-row { height: 52px; }
+      .mat-mdc-row:focus-within { background: #f2faf8; }
+      mat-paginator { font-size: 13px; }
       table,
       mat-paginator {
         background: white;
       }
       a {
-        color: #1656a4;
+        color: #125f58;
         font-weight: 600;
         text-decoration: none;
       }
@@ -142,7 +156,7 @@ export class StatusChip {
         cursor: pointer;
       }
       .mat-mdc-row:hover {
-        background: #f2f7ff;
+        background: #f2faf8;
       }
       .mat-mdc-cell {
         max-width: 240px;

@@ -16,6 +16,12 @@ public class AnalyticsController {
     private final AnalyticsService service;
     public AnalyticsController(AnalyticsService service){this.service=service;}
 
+    @GetMapping("/leads")
+    @Operation(summary="Active pipeline contacts created within the last 360 days")
+    public Object leads(){
+        return service.leads();
+    }
+
     @GetMapping("/analytics")
     @Operation(summary="Cross-filter contact metrics and assigned work")
     public Object analytics(@ParameterObject AnalyticsService.Slicers filters,Authentication auth){
@@ -29,3 +35,4 @@ public class AnalyticsController {
         return service.drill(type,filters,params,ids);
     }
 }
+
