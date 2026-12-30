@@ -15,3 +15,5 @@ run-backend.bat
 
 
 **/node_modules/
+
+/.idea/
