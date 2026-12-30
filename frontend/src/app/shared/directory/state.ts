@@ -113,6 +113,9 @@ export class Selection {
   has(id: number) {
     return this.ids().has(id) && !this.exclusions().has(id);
   }
+  selectedIds(): number[] {
+    return [...this.ids()].filter((id) => !this.exclusions().has(id));
+  }
   all(ids: number[]) {
     this.clear();
     this.ids.set(new Set(ids));

@@ -1,6 +1,7 @@
 package com.makebot.crm.common.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import com.makebot.crm.emailaccount.EmailAccountException;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -40,6 +41,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     ResponseEntity<ApiError> unreadable(HttpMessageNotReadableException ex, HttpServletRequest request) {
         return response(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Invalid request body", request, List.of());
+    }
+
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ResponseEntity<ApiError> oversizedUpload(HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "Upload a file of at most 10 MB.", request, List.of());
+    }
+
+    @ExceptionHandler({org.springframework.web.bind.MissingServletRequestParameterException.class,
+            org.springframework.web.multipart.support.MissingServletRequestPartException.class,
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class})
+    ResponseEntity<ApiError> invalidRequestParameter(HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "BAD_REQUEST", "A required request value is missing or invalid.", request, List.of());
     }
 
     @ExceptionHandler(AuthenticationException.class)
@@ -82,6 +95,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessRuleException.class)
     ResponseEntity<ApiError> businessRule(BusinessRuleException ex, HttpServletRequest request) {
         return response(HttpStatus.UNPROCESSABLE_ENTITY, "BUSINESS_RULE", ex.getMessage(), request, List.of());
+    }
+
+    @ExceptionHandler(EmailAccountException.class)
+    ResponseEntity<ApiError> emailAccount(EmailAccountException ex, HttpServletRequest request) {
+        return response(ex.status(), ex.code(), ex.getMessage(), request, List.of());
     }
 
     @ExceptionHandler(Exception.class)

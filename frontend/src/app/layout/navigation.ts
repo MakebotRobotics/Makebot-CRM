@@ -13,7 +13,7 @@ export const navigation: NavItem[] = [
   { path: 'templates', title: 'Email Templates' },
   { path: 'history', title: 'Email History' },
   { path: 'import-export', title: 'Import/Export', roles: ['ADMIN', 'STAFF'] },
-  { path: 'settings', title: 'Settings', roles: ['ADMIN'] },
+  { path: 'settings', title: 'Settings', roles: ['ADMIN', 'STAFF'] },
 ];
 export function visible(item: NavItem, role: Role) {
   return !item.roles || item.roles.includes(role);

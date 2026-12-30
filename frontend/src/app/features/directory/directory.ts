@@ -24,6 +24,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { PageHeader, EmptyState, ConfirmDialog } from '../../shared/components';
 import { DataTable } from '../../shared/directory/data-table';
 import { FilterBar } from '../../shared/directory/filter-bar';
+import { SpreadsheetApi, selectionExport } from '../import-export/spreadsheet-api';
 import {
   types,
   params,
@@ -59,6 +60,8 @@ export class Directory {
   private dialog = inject(MatDialog);
   private snack = inject(MatSnackBar);
   private destroy = inject(DestroyRef);
+  private spreadsheets = inject(SpreadsheetApi);
+  readonly exporting = signal(false);
   readonly role = inject(AuthService).user()?.role;
   readonly admin = this.role === 'ADMIN';
   readonly types = types;
@@ -150,6 +153,23 @@ export class Directory {
   }
   notify(message: string) {
     this.snack.open(message, 'Dismiss', { duration: 5000 });
+  }
+  exportSelection() {
+    if (
+      (this.role !== 'ADMIN' && this.role !== 'STAFF') ||
+      !this.selection.count ||
+      this.exporting()
+    )
+      return;
+    const { type, filters } = this.state();
+    this.exporting.set(true);
+    this.spreadsheets
+      .export(selectionExport(type, filters, this.selection))
+      .pipe(
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.exporting.set(false)),
+      )
+      .subscribe({ error: (error) => this.notify(error.message) });
   }
   confirm(row: Row) {
     if (!this.admin || this.busy()) return;
