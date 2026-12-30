@@ -95,20 +95,31 @@ public class DirectoryService {
     }
 
     public DirectoryDtos.IdResponse ids(String type, DirectoryDtos.IdRequest request) {
+        return matchingIds(type, request, false);
+    }
+
+    public DirectoryDtos.IdResponse exportIds(String type, DirectoryDtos.IdRequest request) {
+        return matchingIds(type, request, true);
+    }
+
+    private DirectoryDtos.IdResponse matchingIds(String type, DirectoryDtos.IdRequest request, boolean export) {
         Map<String, Object> f = request == null || request.filters() == null ? Map.of() : request.filters();
+        var excluded = request == null || request.excludeIds() == null
+                ? java.util.Set.<Long>of() : new java.util.HashSet<>(request.excludeIds());
+        int limit = MAX_IDS + 1 + (export ? excluded.size() : 0);
         ContactStatus status = enumValue(f, "status", ContactStatus.class, ContactStatus.ACTIVE);
         String q = stringValue(f, "q");
         List<Long> ids = switch (type.toLowerCase(Locale.ROOT)) {
-            case "schools" -> schools.matchingIds(q, stringValue(f, "city"), stringValue(f, "state"), stringValue(f, "board"), status, MAX_IDS + 1);
-            case "centres" -> centres.matchingIds(q, stringValue(f, "city"), stringValue(f, "state"), stringValue(f, "centreType"), longValue(f,"franchiseeId"), status, MAX_IDS + 1);
-            case "franchisees" -> franchisees.matchingIds(q,stringValue(f,"city"),stringValue(f,"state"),stringValue(f,"franchiseTier"),stringValue(f,"territory"),status,MAX_IDS+1);
-            case "mentors" -> mentors.matchingIds(q, stringValue(f, "city"), stringValue(f, "specialisation"), longValue(f, "schoolId"), longValue(f, "centreId"), status, MAX_IDS + 1);
-            case "students" -> students.matchingIds(q, longValue(f, "schoolId"), longValue(f, "centreId"), stringValue(f, "city"), stringValue(f, "grade"), enumValue(f, "gender", StudentGender.class, null), status, MAX_IDS + 1);
+            case "schools" -> schools.matchingIds(q, stringValue(f, "city"), stringValue(f, "state"), stringValue(f, "board"), status, limit);
+            case "centres" -> centres.matchingIds(q, stringValue(f, "city"), stringValue(f, "state"), stringValue(f, "centreType"), longValue(f,"franchiseeId"), status, limit);
+            case "franchisees" -> franchisees.matchingIds(q,stringValue(f,"city"),stringValue(f,"state"),stringValue(f,"franchiseTier"),stringValue(f,"territory"),status,limit);
+            case "mentors" -> mentors.matchingIds(q, stringValue(f, "city"), stringValue(f, "specialisation"), longValue(f, "schoolId"), longValue(f, "centreId"), status, limit);
+            case "students" -> students.matchingIds(q, longValue(f, "schoolId"), longValue(f, "centreId"), stringValue(f, "city"), stringValue(f, "grade"), enumValue(f, "gender", StudentGender.class, null), status, limit);
             default -> throw new IllegalArgumentException("Unknown directory type: " + type);
         };
-        if (ids.size() > MAX_IDS) throw new com.makebot.crm.common.exception.BusinessRuleException("More than 50000 matching records");
-        var excluded = request == null || request.excludeIds() == null ? List.<Long>of() : request.excludeIds();
+        if (!export && ids.size() > MAX_IDS) throw new com.makebot.crm.common.exception.BusinessRuleException("More than 50000 matching records");
         ids = ids.stream().filter(id -> !excluded.contains(id)).toList();
+        if (ids.size() > MAX_IDS) throw new com.makebot.crm.common.exception.BusinessRuleException("Export supports at most 50,000 records.");
         return new DirectoryDtos.IdResponse(ids.size(), ids);
     }
 

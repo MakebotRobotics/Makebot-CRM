@@ -94,3 +94,15 @@ npm install
 npm start
 ```
 Open http://localhost:4200. Angular forwards /api requests to port 8080.
+
+## Working rules (apply to EVERY task)
+- I am a beginner. Explain simply and give exact Windows cmd commands.
+- NEVER modify Flyway migrations V1-V5. New migrations only as V6, V7... and only when truly needed.
+- NEVER delete or reset PostgreSQL data, Docker volumes, or run "docker compose down -v". Never commit; I commit.
+- Do not guess API field names: read /v3/api-docs or the source. If something is missing in the backend or frontend, STOP and tell me exactly what.
+- Secrets come from environment variables only. Never log tokens, passwords, OAuth codes or full email bodies. Never commit secrets.
+- All errors use {timestamp,status,code,message,path,fieldErrors:[{field,message}]}. Invalid input is 400, never 500.
+- Every feature needs automated tests (MockMvc + Testcontainers for backend, unit tests for frontend).
+- Do not claim completion unless "C:\apache-maven\apache-maven-3.10.3\bin\mvn.cmd clean test" and "npm run build" and
+  "npm test -- --watch=false" pass. Paste the final result lines. Say clearly what you could not run.
+- Final report: files changed, endpoints used, test results, manual test script with realistic data (no "string" placeholders), what comes next.

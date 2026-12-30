@@ -1,0 +1,278 @@
+<app-page-header title="Import / Export" />
+<section class="card">
+  <h2>Import records</h2>
+  <ol class="steps" aria-label="Import steps">
+    @for (label of steps; track label; let i = $index) {
+      <li [attr.aria-current]="step() === i ? 'step' : null" [class.completed]="i < step()">
+        <span aria-hidden="true">{{ i + 1 }}.</span> {{ label }}
+      </li>
+    }
+  </ol>
+  @if (error()) {
+    <p role="alert">{{ error() }}</p>
+  }
+  @switch (step()) {
+    @case (0) {
+      <div class="upload-picker">
+        <label for="import-spreadsheet">Choose a spreadsheet</label>
+        <p id="spreadsheet-formats" class="muted">
+          Excel (.xlsx) or UTF-8 CSV. Up to 10 MB and 20,000 rows.
+        </p>
+        <input
+          id="import-spreadsheet"
+          type="file"
+          accept=".xlsx,.csv"
+          aria-describedby="spreadsheet-formats"
+          (change)="choose($event)"
+        />
+        @if (file(); as selected) {
+          <p class="selected-file" role="status">Selected: {{ selected.name }}</p>
+        }
+      </div>
+      <button mat-flat-button [disabled]="!file()" (click)="step.set(1)">Choose record type</button>
+    }
+    @case (1) {
+      <p>{{ file()?.name }}</p>
+      <label
+        >Record type
+        <select [(ngModel)]="type" [disabled]="busy()">
+          @for (entity of types; track entity) {
+            <option [value]="entity">{{ entity | titlecase }}</option>
+          }
+        </select></label
+      >
+      <div class="actions">
+        <button mat-button [disabled]="busy()" (click)="step.set(0)">Back</button>
+        <button mat-stroked-button [disabled]="exportBusy()" (click)="template()">
+          Download import template
+        </button>
+        <button mat-flat-button [disabled]="busy()" (click)="upload()">
+          {{ busy() ? 'Uploading…' : 'Upload and map columns' }}
+        </button>
+      </div>
+    }
+    @case (2) {
+      @if (columns(); as info) {
+        <p>Match spreadsheet headers to CRM fields. Required fields are marked with an asterisk.</p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Spreadsheet header</th>
+                <th>Sample values</th>
+                <th>CRM field</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (header of info.headers; track $index; let i = $index) {
+                <tr>
+                  <th scope="row">{{ header }}</th>
+                  <td>
+                    @for (example of info.sampleRows; track $index) {
+                      @if (example[i]) {
+                        <span class="sample">{{ example[i] }}</span>
+                      }
+                    }
+                  </td>
+                  <td>
+                    <select
+                      [attr.aria-label]="'Map ' + header"
+                      [ngModel]="target(i)"
+                      (ngModelChange)="mapColumn(i, $event)"
+                      [disabled]="busy()"
+                    >
+                      <option value="">Ignore</option>
+                      @for (field of info.targets; track field) {
+                        <option
+                          [value]="field"
+                          [disabled]="mapping()[field] !== undefined && mapping()[field] !== i"
+                        >
+                          {{ field }}{{ info.required.includes(field) ? ' *' : '' }}
+                        </option>
+                      }
+                    </select>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (type === 'students' || type === 'mentors') {
+          <label
+            ><input type="checkbox" [(ngModel)]="createMissing" [disabled]="busy()" /> Create
+            missing schools or centres</label
+          >
+          <p class="muted">
+            Unchecked: keep the record and skip any missing link. Add a city when names are
+            ambiguous.
+          </p>
+        }
+        <div class="actions">
+          <button mat-button [disabled]="busy()" (click)="restart()">Start over</button>
+          <button mat-flat-button [disabled]="!canMap() || busy()" (click)="saveMapping()">
+            Save mapping
+          </button>
+        </div>
+      }
+    }
+    @case (3) {
+      <p>Check required fields, duplicates, and relationships before saving any contact records.</p>
+      <div class="actions">
+        <button mat-button [disabled]="busy()" (click)="step.set(2)">Change mapping</button>
+        <button mat-flat-button [disabled]="busy()" (click)="validateRows()">
+          {{ busy() ? 'Validating…' : 'Validate rows' }}
+        </button>
+      </div>
+    }
+    @case (4) {
+      <label
+        >Row status
+        <select [(ngModel)]="filter" (ngModelChange)="page(0, 25)">
+          <option value="">All rows</option>
+          @for (status of rowStatuses; track status) {
+            <option [value]="status">{{ status | titlecase }}</option>
+          }
+        </select></label
+      >
+      @if (previewLoading()) {
+        <p role="status">Loading preview…</p>
+      } @else if (previewError()) {
+        <p role="alert">
+          {{ previewError() }} <button mat-button (click)="page(0, 25)">Retry</button>
+        </p>
+      } @else if (preview(); as result) {
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Row</th>
+                <th>Status</th>
+                <th>Messages</th>
+                @for (header of columns()?.headers; track $index) {
+                  <th>{{ header }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of result.content; track row.rowNumber) {
+                <tr>
+                  <td>{{ row.rowNumber }}</td>
+                  <td>
+                    <span class="chip" [attr.data-status]="row.status">{{
+                      row.status | titlecase
+                    }}</span>
+                  </td>
+                  <td>
+                    @for (message of row.messages; track $index) {
+                      <div>{{ message }}</div>
+                    }
+                  </td>
+                  @for (header of columns()?.headers; track $index; let i = $index) {
+                    <td>{{ row.cells[i] || '—' }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (!result.content.length) {
+          <app-empty-state message="No rows match this filter." />
+        }
+        <mat-paginator
+          [length]="result.totalElements"
+          [pageIndex]="result.page"
+          [pageSize]="result.size"
+          [pageSizeOptions]="[10, 25, 50]"
+          (page)="page($event.pageIndex, $event.pageSize)"
+        />
+      }
+      <div class="actions">
+        <button mat-button (click)="step.set(2)">Change mapping</button>
+        <button
+          mat-flat-button
+          [disabled]="previewLoading() || !preview() || !!previewError()"
+          (click)="step.set(5)"
+        >
+          Review and confirm
+        </button>
+      </div>
+    }
+    @case (5) {
+      <p>
+        {{ (job()?.counts?.['VALID'] ?? 0) + (job()?.counts?.['WARNING'] ?? 0) }} rows are ready to
+        import. Rows with errors or hard duplicates will be skipped. Existing records won’t be
+        overwritten.
+      </p>
+      <div class="actions">
+        <button mat-button [disabled]="busy()" (click)="step.set(4)">Back to preview</button>
+        <button mat-flat-button [disabled]="busy()" (click)="commit()">Confirm import</button>
+      </div>
+    }
+    @case (6) {
+      @if (job(); as result) {
+        <h3>{{ terminal() ? 'Import result' : 'Import in progress' }}</h3>
+        @if (!terminal()) {
+          <mat-progress-bar mode="determinate" [value]="percent()" aria-label="Import progress" />
+          <p role="status">{{ result.processed }} / {{ result.total }} rows processed</p>
+        } @else {
+          @if (result.status === 'FAILED') {
+            <p role="alert">The import could not continue.</p>
+          }
+          <p role="status">
+            Created: {{ result.created }} · Duplicates skipped: {{ result.skipped }} · Errors:
+            {{ result.errors }}
+          </p>
+          <div class="actions">
+            <button mat-stroked-button [disabled]="exportBusy()" (click)="errorReport()">
+              Download error report
+            </button>
+            <button mat-button (click)="restart()">Start another import</button>
+          </div>
+        }
+        @if (pollError()) {
+          <p role="alert">
+            {{ pollError() }} <button mat-button (click)="resume()">Retry progress</button>
+          </p>
+        }
+      }
+    }
+  }
+</section>
+<section class="card export">
+  <h2>Export records</h2>
+  @if (exportError()) {
+    <p role="alert">{{ exportError() }}</p>
+  }
+  <div class="actions">
+    <label
+      >Record type
+      <select [(ngModel)]="exportType">
+        @for (entity of types; track entity) {
+          <option [value]="entity">{{ entity | titlecase }}</option>
+        }
+      </select></label
+    >
+    <label
+      >Scope
+      <select [(ngModel)]="exportMode">
+        <option value="ALL">All records</option>
+        <option value="FILTERED">Filtered records</option>
+      </select></label
+    >
+    @if (exportMode === 'FILTERED') {
+      <label>Search <input [(ngModel)]="exportQuery" /></label>
+      <label>City <input [(ngModel)]="exportCity" /></label>
+      <label
+        >Status
+        <select [(ngModel)]="exportStatus">
+          <option value="ACTIVE">Active</option>
+          <option value="ARCHIVED">Archived</option>
+        </select></label
+      >
+    }
+    <button mat-flat-button [disabled]="exportBusy()" (click)="downloadExport()">
+      Download Excel
+    </button>
+  </div>
+  <p class="muted">To export selected rows or use more filters, select records in the Directory.</p>
+</section>

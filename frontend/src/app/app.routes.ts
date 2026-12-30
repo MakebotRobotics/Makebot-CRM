@@ -14,6 +14,22 @@ export const routes: Routes = [
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
       { path: 'directory', pathMatch: 'full', redirectTo: 'directory/students' },
+      { path: 'settings', pathMatch: 'full', redirectTo: 'settings/email' },
+      {
+        path: 'import-export',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'STAFF'] },
+        loadComponent: () =>
+          import('./features/import-export/import-export').then((m) => m.ImportExport),
+        title: 'Import / Export · Makebot CRM',
+      },
+      {
+        path: 'settings/email',
+        canActivate: [roleGuard],
+        data: { roles: ['ADMIN', 'STAFF'] },
+        loadComponent: () => import('./features/settings/email').then((m) => m.EmailSettings),
+        title: 'Email account · Makebot CRM',
+      },
       {
         path: 'directory/:type',
         canMatch: [(_, segments) => types.some((t) => t === segments[1]?.path)],
@@ -43,7 +59,7 @@ export const routes: Routes = [
         title: 'Record · Makebot CRM',
       },
       ...navigation
-        .filter((item) => item.path !== 'directory')
+        .filter((item) => !['directory', 'settings', 'import-export'].includes(item.path))
         .map((item) => ({
           path: item.path,
           loadComponent:

@@ -15,3 +15,4 @@ run-backend.bat
 
 
 **/node_modules/
+backend/.gmail-encryption-key
