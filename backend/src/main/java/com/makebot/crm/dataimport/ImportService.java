@@ -34,13 +34,13 @@ class ImportService {
     }
 
     @Transactional
-    public ImportStaging.Progress upload(MultipartFile file, String name, Authentication actor) {
+    public ImportStaging.Progress upload(MultipartFile file, String name, int headerRow, Authentication actor) {
         var type = TransferType.parse(name);
         long id = staging.jdbc().queryForObject("insert into import_jobs(owner_id,entity_type) values (?,?) returning id",
                 Long.class, owner(actor), type.key());
         var buffer = new ArrayList<Object[]>();
-        reader.read(file, (number, cells) -> {
-            if (number == 1) {
+        reader.read(file, headerRow, (number, cells) -> {
+            if (number == headerRow) {
                 staging.jdbc().update("""
                         update import_jobs set headers=cast(? as jsonb),mapping=cast(? as jsonb) where id=?
                         """, staging.encode(cells), staging.encode(type.guess(cells)), id);

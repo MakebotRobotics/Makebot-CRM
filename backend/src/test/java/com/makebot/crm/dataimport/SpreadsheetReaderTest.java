@@ -56,6 +56,36 @@ class SpreadsheetReaderTest {
     }
 
     @Test
+    void ignoresTrailingBlankExcelCellsButRejectsValuesWithoutHeaders() throws Exception {
+        assertEquals(List.of(List.of("First Name", "Email"), List.of("Riya", "riya@example.com"),
+                List.of("", "asha@example.com")), read("formatted.xlsx", workbookWithExtraCell(" ")));
+        var error = assertThrows(IllegalArgumentException.class,
+                () -> read("extra.xlsx", workbookWithExtraCell("unmapped value")));
+        assertEquals("Row 2 has more columns than the header.", error.getMessage());
+        assertThrows(IllegalArgumentException.class,
+                () -> read("extra.csv", "Name\nRiya,extra\n".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private static byte[] workbookWithExtraCell(String value) throws Exception {
+        var bytes = new ByteArrayOutputStream();
+        try (var workbook = new XSSFWorkbook()) {
+            var sheet = workbook.createSheet();
+            var header = sheet.createRow(0);
+            header.createCell(0).setCellValue("First Name");
+            header.createCell(1).setCellValue("Email");
+            var person = sheet.createRow(1);
+            person.createCell(0).setCellValue("Riya");
+            person.createCell(1).setCellValue("riya@example.com");
+            var extra = person.createCell(6);
+            extra.setCellStyle(workbook.createCellStyle());
+            extra.setCellValue(value);
+            sheet.createRow(2).createCell(1).setCellValue("asha@example.com");
+            workbook.write(bytes);
+        }
+        return bytes.toByteArray();
+    }
+
+    @Test
     void prefixesAllFormulaLikeText() {
         for (String prefix : List.of("=", "+", "-", "@", "\t", "\r")) {
             assertEquals("'" + prefix + "test", XlsxWriter.safeText(prefix + "test"));

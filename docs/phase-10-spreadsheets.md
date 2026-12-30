@@ -38,4 +38,8 @@ Sign in as Staff or Admin and open [Import / Export](http://localhost:4200/impor
 
 Downloads are .xlsx files. Import uses the first worksheet. When entering multiple mentor school or centre names in one cell, separate them with semicolons and use the same order for the optional cities. A student can have at most one school. Imports never overwrite existing records.
 
+You can download a starter workbook before selecting a file: choose **Template record type**, then click **Download import template**. Each template has one header row and one example row.
+
+For Excel sheets with a title above the column names, set **Header row** to the row that contains the actual column names. For the Didac leads workbook, that is row **2**. The importer still rejects a populated cell if its column has no header.
+
 No existing migrations need editing. Flyway applies the new V8 migration when the updated backend next starts; don't reset the database.

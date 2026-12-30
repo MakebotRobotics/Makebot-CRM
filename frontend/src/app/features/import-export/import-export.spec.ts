@@ -6,6 +6,79 @@ import { ImportExport } from './import-export';
 import { SpreadsheetApi, selectionExport } from './spreadsheet-api';
 
 describe('Spreadsheet workflow', () => {
+  it('downloads the selected template as a blob with the server filename', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const fixture = TestBed.createComponent(ImportExport);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const screen: HTMLElement = fixture.nativeElement;
+    const select = screen.querySelector<HTMLSelectElement>('#import-template-type')!;
+    select.value = 'franchisees';
+    select.dispatchEvent(new Event('change'));
+    const button = [...screen.querySelectorAll('button')].find(
+      (item) => item.textContent?.trim() === 'Download import template',
+    )!;
+    const http = TestBed.inject(HttpTestingController);
+    const mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const workbook = new Blob(['workbook'], { type: mime });
+    const createUrl = spyOn(URL, 'createObjectURL').and.returnValue('blob:template');
+    const click = spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (
+      this: HTMLAnchorElement,
+    ) {
+      expect(this.isConnected).toBeTrue();
+      expect(this.download).toBe('franchisees-template.xlsx');
+      expect(this.href).toBe('blob:template');
+    });
+
+    button.click();
+    const request = http.expectOne({ method: 'GET', url: '/api/v1/exports/template/franchisees' });
+    expect(request.request.responseType).toBe('blob');
+    request.flush(workbook, {
+      headers: {
+        'Content-Type': mime,
+        'Content-Disposition': 'attachment; filename="franchisees-template.xlsx"',
+      },
+    });
+    expect(createUrl).toHaveBeenCalledWith(workbook);
+    expect(click).toHaveBeenCalledTimes(1);
+    fixture.detectChanges();
+
+    button.click();
+    http
+      .expectOne('/api/v1/exports/template/franchisees')
+      .flush(new Blob(['app shell'], { type: 'text/html' }));
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(click).toHaveBeenCalledTimes(1);
+    expect(screen.querySelector('[role=alert]')?.textContent).toContain(
+      'did not return an Excel file',
+    );
+    http.verify();
+  });
+
+  it('sends the chosen Excel header row without skipping it silently', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const fixture = TestBed.createComponent(ImportExport);
+    const component = fixture.componentInstance;
+    component.file.set(new File(['workbook'], 'leads.xlsx'));
+    component.step.set(1);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const headerRow = fixture.nativeElement.querySelector('#import-header-row') as HTMLInputElement;
+    headerRow.value = '2';
+    headerRow.dispatchEvent(new Event('input', { bubbles: true }));
+    component.upload();
+    const http = TestBed.inject(HttpTestingController);
+    const request = http.expectOne({ method: 'POST', url: '/api/v1/imports' });
+    expect(request.request.body.get('headerRow')).toBe('2');
+    request.flush({ message: 'Mocked upload error' }, { status: 400, statusText: 'Bad Request' });
+    http.verify();
+  });
+
   it('exports explicit selections and keeps all-matching exclusions with the URL filters', () => {
     const selection = new Selection();
     selection.toggle(3, true);
@@ -47,6 +120,21 @@ describe('Spreadsheet workflow', () => {
     expect(picker.getBoundingClientRect().height).toBeGreaterThan(0);
     expect(picker.accept).toBe('.xlsx,.csv');
     expect(button('Choose record type').disabled).toBeTrue();
+    const templateSelect = element.querySelector<HTMLSelectElement>('#import-template-type')!;
+    expect([...templateSelect.options].map((option) => option.value)).toEqual([
+      'students',
+      'schools',
+      'mentors',
+      'centres',
+      'franchisees',
+    ]);
+    const templateFile = new Blob(['mock template']);
+    click('Download import template');
+    http.expectOne({ method: 'GET', url: '/api/v1/exports/template/students' }).flush(templateFile);
+    expect(save).toHaveBeenCalledWith(
+      jasmine.objectContaining({ body: templateFile }),
+      'students-template.xlsx',
+    );
     const choose = (file: File) => {
       const transfer = new DataTransfer();
       transfer.items.add(file);

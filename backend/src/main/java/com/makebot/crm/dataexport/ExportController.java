@@ -2,6 +2,8 @@ package com.makebot.crm.dataexport;
 
 import com.makebot.crm.dataimport.TransferType;
 import jakarta.servlet.http.HttpServletRequest;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import org.springframework.http.*;
@@ -28,9 +30,15 @@ class ExportController {
     }
 
     @GetMapping("/template/{type}")
-    ResponseEntity<StreamingResponseBody> template(@PathVariable String type) {
+    ResponseEntity<byte[]> template(@PathVariable String type) throws IOException {
         var entity = TransferType.parse(type);
-        return file(entity.key() + "-template.xlsx", out -> exports.template(entity, out));
+        // A two-row template is small. Return it on the original authenticated request.
+        var output = new ByteArrayOutputStream();
+        exports.template(entity, output);
+        byte[] workbook = output.toByteArray();
+        return ResponseEntity.ok().contentType(XLSX).cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=" + entity.key() + "-template.xlsx")
+                .contentLength(workbook.length).body(workbook);
     }
 
     private static ResponseEntity<StreamingResponseBody> file(String name, StreamingResponseBody body) {

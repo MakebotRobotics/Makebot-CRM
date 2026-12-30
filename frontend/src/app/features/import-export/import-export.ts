@@ -87,6 +87,8 @@ export class ImportExport {
   readonly previewLoading = signal(false);
   readonly pollError = signal('');
   readonly file = signal<File | null>(null);
+  readonly excelFile = computed(() => /\.xlsx$/i.test(this.file()?.name ?? ''));
+  headerRow: number | null = 1;
   readonly job = signal<Progress | null>(null);
   readonly columns = signal<Columns | null>(null);
   readonly preview = signal<Preview | null>(null);
@@ -151,6 +153,7 @@ export class ImportExport {
     const file = input.files?.[0] ?? null;
     this.error.set('');
     this.file.set(null);
+    this.headerRow = 1;
     if (!file) return;
     if (!/\.(xlsx|csv)$/i.test(file.name) || !file.size || file.size > 10 * 1024 * 1024) {
       this.error.set('Choose a nonempty .xlsx or .csv file of at most 10 MB.');
@@ -162,10 +165,11 @@ export class ImportExport {
 
   upload() {
     const file = this.file();
-    if (!file) return;
+    if (!file || (this.excelFile() && !this.validHeaderRow())) return;
     const data = new FormData();
     data.append('file', file);
     data.append('type', this.type);
+    if (this.excelFile()) data.append('headerRow', String(this.headerRow));
     this.run(
       this.http.post<Progress>(api, data).pipe(
         switchMap((job) => {
@@ -179,6 +183,15 @@ export class ImportExport {
         this.createMissing = columns.createMissing;
         this.step.set(2);
       },
+    );
+  }
+
+  validHeaderRow() {
+    return (
+      this.headerRow !== null &&
+      Number.isInteger(this.headerRow) &&
+      this.headerRow >= 1 &&
+      this.headerRow <= 100
     );
   }
 
@@ -240,6 +253,7 @@ export class ImportExport {
   template() {
     this.download(
       this.spreadsheets.get('/api/v1/exports/template/' + this.type, this.type + '-template.xlsx'),
+      this.error,
     );
   }
 
@@ -282,15 +296,15 @@ export class ImportExport {
       .subscribe({ next: done, error: (error) => this.error.set(friendlyError(error)) });
   }
 
-  private download(request: Observable<unknown>) {
+  private download(request: Observable<unknown>, errorState = this.exportError) {
     if (this.exportBusy()) return;
     this.exportBusy.set(true);
-    this.exportError.set('');
+    errorState.set('');
     request
       .pipe(
         takeUntilDestroyed(this.destroy),
         finalize(() => this.exportBusy.set(false)),
       )
-      .subscribe({ error: (error) => this.exportError.set(error.message) });
+      .subscribe({ error: (error) => errorState.set(error.message) });
   }
 }

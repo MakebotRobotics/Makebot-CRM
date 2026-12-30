@@ -23,8 +23,9 @@ class ImportController {
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    ImportStaging.Progress upload(@RequestParam MultipartFile file, @RequestParam String type, Authentication actor) {
-        return imports.upload(file, type, actor);
+    ImportStaging.Progress upload(@RequestParam MultipartFile file, @RequestParam String type,
+                                  @RequestParam(defaultValue = "1") int headerRow, Authentication actor) {
+        return imports.upload(file, type, headerRow, actor);
     }
 
     @GetMapping("/{id}/columns")

@@ -30,6 +30,17 @@
         }
       </div>
       <button mat-flat-button [disabled]="!file()" (click)="step.set(1)">Choose record type</button>
+      <div class="actions">
+        <label for="import-template-type">Template record type</label>
+        <select id="import-template-type" [(ngModel)]="type" [disabled]="exportBusy()">
+          @for (entity of types; track entity) {
+            <option [value]="entity">{{ entity | titlecase }}</option>
+          }
+        </select>
+        <button mat-stroked-button [disabled]="exportBusy()" (click)="template()">
+          Download import template
+        </button>
+      </div>
     }
     @case (1) {
       <p>{{ file()?.name }}</p>
@@ -41,12 +52,31 @@
           }
         </select></label
       >
+      @if (excelFile()) {
+        <div class="actions">
+          <label for="import-header-row">Header row</label>
+          <input
+            id="import-header-row"
+            type="number"
+            min="1"
+            max="100"
+            step="1"
+            [(ngModel)]="headerRow"
+            [disabled]="busy()"
+            aria-describedby="header-row-help"
+          />
+          <span id="header-row-help" class="muted"
+            >If row 1 is a title and row 2 has the column names, enter 2.</span
+          >
+        </div>
+      }
       <div class="actions">
         <button mat-button [disabled]="busy()" (click)="step.set(0)">Back</button>
-        <button mat-stroked-button [disabled]="exportBusy()" (click)="template()">
-          Download import template
-        </button>
-        <button mat-flat-button [disabled]="busy()" (click)="upload()">
+        <button
+          mat-flat-button
+          [disabled]="busy() || (excelFile() && !validHeaderRow())"
+          (click)="upload()"
+        >
           {{ busy() ? 'Uploading…' : 'Upload and map columns' }}
         </button>
       </div>

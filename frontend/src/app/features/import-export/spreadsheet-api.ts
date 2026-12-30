@@ -41,15 +41,31 @@ export class SpreadsheetApi {
   }
 
   save({ body, headers }: HttpResponse<Blob>, fallback: string) {
-    if (!body) return;
+    if (!body?.size) throw new Error('The server returned an empty spreadsheet. Try again.');
+    const contentType = (headers.get('Content-Type') || body.type).split(';')[0].trim();
+    if (
+      contentType &&
+      contentType !== 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' &&
+      contentType !== 'application/octet-stream'
+    ) {
+      throw new Error(
+        'The server did not return an Excel file. Make sure the updated backend is running.',
+      );
+    }
     const filename =
       /filename="?([\w.-]+)"?/i.exec(headers.get('Content-Disposition') ?? '')?.[1] ?? fallback;
     const url = URL.createObjectURL(body);
     const link = document.createElement('a');
     link.href = url;
     link.download = filename;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    link.hidden = true;
+    document.body.appendChild(link);
+    try {
+      link.click();
+    } finally {
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
   }
 
   private download(request: Observable<HttpResponse<Blob>>, fallback: string) {
@@ -83,5 +99,13 @@ async function downloadError(error: unknown) {
       /* A non-JSON response gets the standard message. */
     }
   }
+  if (error instanceof HttpErrorResponse) {
+    if (error.status === 401)
+      return 'Your session expired. Sign in again to download the spreadsheet.';
+    if (error.status === 403) return 'You do not have permission to download spreadsheets.';
+    if (error.status === 404)
+      return 'Spreadsheet download is not available. Make sure the updated backend is running.';
+  }
+  if (error instanceof Error && !(error instanceof HttpErrorResponse)) return error.message;
   return friendlyError(error);
 }

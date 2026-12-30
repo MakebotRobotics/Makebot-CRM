@@ -30,10 +30,17 @@ public class SpreadsheetReader {
     static { ZipSecureFile.setMaxEntrySize(MAX_EXPANDED); }
 
     public void read(MultipartFile file, BiConsumer<Integer, List<String>> target) {
+        read(file, 1, target);
+    }
+
+    public void read(MultipartFile file, int headerRow, BiConsumer<Integer, List<String>> target) {
         String name = Objects.toString(file.getOriginalFilename(), "").toLowerCase(Locale.ROOT);
         if (!name.endsWith(".xlsx") && !name.endsWith(".csv")) throw bad("Upload an .xlsx or UTF-8 .csv file.");
+        if (headerRow < 1 || headerRow > 100 || (name.endsWith(".csv") && headerRow != 1)) {
+            throw bad("Choose an Excel header row from 1 to 100. CSV headers must be on row 1.");
+        }
         if (file.isEmpty() || file.getSize() > MAX_UPLOAD) throw bad("Upload a nonempty file of at most 10 MB.");
-        var guard = new RowGuard(target);
+        var guard = new RowGuard(headerRow, target);
         Path path = null;
         try (InputStream input = file.getInputStream()) {
             path = Files.createTempFile("crm-import-", ".upload");
@@ -41,7 +48,7 @@ public class SpreadsheetReader {
             if (Files.size(path) > MAX_UPLOAD) throw bad("Upload a file of at most 10 MB.");
             if (name.endsWith(".xlsx")) workbook(path, guard);
             else csv(path, guard);
-            if (!guard.header) throw bad("The file must have a header row.");
+            if (!guard.header) throw bad("No column headers were found on row " + headerRow + ".");
         } catch (IllegalArgumentException ex) {
             throw ex;
         } catch (RuntimeException ex) {
@@ -106,9 +113,17 @@ public class SpreadsheetReader {
                 var xml = XMLHelper.newXMLReader();
                 var rows = new XSSFSheetXMLHandler.SheetContentsHandler() {
                     private List<String> cells;
-                    @Override public void startRow(int row) { cells = new ArrayList<>(); }
+                    private int nextColumn;
+                    @Override public void startRow(int row) {
+                        cells = new ArrayList<>();
+                        nextColumn = 0;
+                    }
                     @Override public void cell(String reference, String value, XSSFComment comment) {
-                        int column = reference == null ? cells.size() : new CellReference(reference).getCol();
+                        int column = reference == null ? nextColumn : new CellReference(reference).getCol();
+                        nextColumn = column + 1;
+                        // Excel may retain blank cells after a column is cleared or formatted.
+                        // Only populated cells extend the row; their references preserve interior gaps.
+                        if (value == null || value.isBlank()) return;
                         if (column < 0 || column >= MAX_COLUMNS) throw bad("Use at most 256 columns.");
                         while (cells.size() <= column) cells.add("");
                         cells.set(column, value);
@@ -155,21 +170,26 @@ public class SpreadsheetReader {
 
     private static final class RowGuard {
         private final BiConsumer<Integer, List<String>> target;
+        private final int headerRow;
         private int rows;
         private int width;
         private boolean header;
-        RowGuard(BiConsumer<Integer, List<String>> target) { this.target = target; }
+        RowGuard(int headerRow, BiConsumer<Integer, List<String>> target) {
+            this.headerRow = headerRow;
+            this.target = target;
+        }
 
         void accept(int number, List<String> raw) {
+            if (number < headerRow) return;
             if (raw.size() > MAX_COLUMNS) throw bad("Use at most 256 columns.");
             if (raw.stream().anyMatch(cell -> cell.length() > 4000 || cell.indexOf('\0') >= 0)) {
                 throw bad("A cell contains invalid text or more than 4,000 characters.");
             }
             List<String> cells = raw.stream().map(String::strip).toList();
             if (!header) {
-                if (number != 1 || cells.isEmpty() || cells.stream().anyMatch(String::isBlank)
+                if (number != headerRow || cells.isEmpty() || cells.stream().anyMatch(String::isBlank)
                         || cells.stream().map(s -> s.toLowerCase(Locale.ROOT)).distinct().count() != cells.size()) {
-                    throw bad("The first row must contain nonempty, unique column headers.");
+                    throw bad("Row " + headerRow + " must contain nonempty, unique column headers.");
                 }
                 width = cells.size();
                 header = true;

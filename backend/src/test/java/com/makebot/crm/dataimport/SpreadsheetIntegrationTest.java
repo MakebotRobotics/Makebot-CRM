@@ -26,7 +26,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-@SpringBootTest(properties = {
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "JWT_SECRET=spreadsheet-fixture-signing-secret-long-enough",
         "APP_ADMIN_EMAIL=admin@example.com", "APP_ADMIN_PASSWORD=test-password-only", "APP_ADMIN_NAME=Test Admin"
 })
@@ -49,6 +49,7 @@ class SpreadsheetIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate db;
+    @org.springframework.boot.test.web.server.LocalServerPort int port;
 
     @Test
     void stagesDuplicatesWarningsErrorsAndCommitsOnlyOnce() throws Exception {
@@ -123,10 +124,74 @@ class SpreadsheetIntegrationTest {
             assertEquals(2, workbook.getSheetAt(0).getPhysicalNumberOfRows());
             assertEquals("Example Centre", workbook.getSheetAt(0).getRow(1).getCell(0).getStringCellValue());
         }
-        try (var workbook = download(mvc.perform(get(EXPORTS + "/template/students").with(admin())).andReturn())) {
+        byte[] template = mvc.perform(get(EXPORTS + "/template/students").with(admin()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(template))) {
             assertTrue(org.apache.poi.ss.usermodel.DateUtil.isCellDateFormatted(workbook.getSheetAt(0).getRow(1).getCell(4)));
         }
         assertEquals(3, db.queryForObject("select count(*) from audit_logs where action='EXPORT'", Integer.class));
+    }
+
+    @Test
+    void allTemplatesDownloadWithHeadersAndExactlyOneUsableExample() throws Exception {
+        String token = json.readTree(mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"admin@example.com\",\"password\":\"test-password-only\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                .get("accessToken").asText();
+        var client = java.net.http.HttpClient.newHttpClient();
+        for (var type : TransferType.values()) {
+            var response = client.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(
+                            "http://localhost:" + port + EXPORTS + "/template/" + type.key()))
+                            .header("Authorization", "Bearer " + token).GET().build(),
+                    java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+            assertEquals(200, response.statusCode());
+            assertEquals("attachment; filename=" + type.key() + "-template.xlsx",
+                    response.headers().firstValue("Content-Disposition").orElseThrow());
+            assertEquals("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    response.headers().firstValue("Content-Type").orElseThrow());
+            assertEquals(response.body().length, response.headers().firstValueAsLong("Content-Length").orElseThrow());
+            try (var workbook = new XSSFWorkbook(new ByteArrayInputStream(response.body()))) {
+                var sheet = workbook.getSheetAt(0);
+                assertEquals(2, sheet.getPhysicalNumberOfRows());
+                var header = sheet.getRow(0);
+                assertEquals(type.fields().size(), header.getLastCellNum());
+                for (int column = 0; column < type.fields().size(); column++) {
+                    assertEquals(type.fields().get(column), header.getCell(column).getStringCellValue());
+                }
+                for (String field : type.required()) {
+                    assertFalse(sheet.getRow(1).getCell(type.fields().indexOf(field)).getStringCellValue().isBlank());
+                }
+            }
+        }
+    }
+
+    @Test
+    void uploadsAnExcelSheetWithATitleAboveTheColumnHeaders() throws Exception {
+        var bytes = new java.io.ByteArrayOutputStream();
+        try (var workbook = new XSSFWorkbook()) {
+            var sheet = workbook.createSheet();
+            sheet.createRow(0).createCell(0).setCellValue("Education leads");
+            var header = sheet.createRow(1);
+            header.createCell(0).setCellValue("Name");
+            header.createCell(1).setCellValue("City");
+            var row = sheet.createRow(2);
+            row.createCell(0).setCellValue("Greenwood High School");
+            row.createCell(1).setCellValue("Mumbai");
+            workbook.write(bytes);
+        }
+        var file = new MockMultipartFile("file", "leads.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", bytes.toByteArray());
+        mvc.perform(multipart(IMPORTS).file(file).param("type", "schools").with(admin()))
+                .andExpect(status().isBadRequest());
+        String response = mvc.perform(multipart(IMPORTS).file(file).param("type", "schools")
+                        .param("headerRow", "2").with(admin()))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String job = IMPORTS + "/" + json.readTree(response).get("id").asLong();
+        mvc.perform(get(job + "/columns").with(admin())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.headers[1]").value("City"));
+        mvc.perform(get(job + "/preview").with(admin())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].rowNumber").value(3));
     }
 
     @Test
