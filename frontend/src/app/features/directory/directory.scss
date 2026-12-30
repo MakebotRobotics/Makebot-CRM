@@ -21,16 +21,18 @@
   padding: 12px 8px;
 }
 .tabs [aria-current] {
-  border-bottom: 3px solid #1768cd;
-  color: #1258ae;
+  border-bottom: 3px solid var(--crm-teal);
+  color: #08695c;
+  background: #e5f4f0;
+  border-radius: 7px 7px 0 0;
 }
 .bulk,
 .banner {
   padding: 10px 14px;
   margin-top: 14px;
-  background: #eaf3ff;
+  background: #e6f5f1;
   border-radius: 10px;
-  color: #1a457c;
+  color: #125e55;
 }
 .bulk button:disabled {
   pointer-events: none;
@@ -43,6 +45,16 @@
 }
 .card {
   padding: clamp(12px, 2vw, 26px);
+}
+.heading { margin-bottom: 14px; }
+.tabs { gap: 6px; font-size: 14px; }
+.tabs a { padding: 10px 14px; }
+.tabs a:hover { background: #edf3f5; }
+.tabs a:focus-visible { outline-offset: -3px; }
+.bulk strong { background: white; border-radius: 20px; padding: 4px 10px; }
+@media(max-width:760px) {
+  .tabs { flex-wrap: nowrap; overflow-x: auto; }
+  .tabs a { white-space: nowrap; }
 }
 app-data-table {
   display: block;

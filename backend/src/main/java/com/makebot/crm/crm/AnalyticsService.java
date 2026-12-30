@@ -16,6 +16,26 @@ public class AnalyticsService {
     private final CrmService crm;
     public AnalyticsService(NamedParameterJdbcTemplate db, CrmService crm){this.db=db;this.crm=crm;}
 
+    public List<Map<String,Object>> leads(){
+        return db.getJdbcTemplate().queryForList("""
+            select c.id, c.display_name as name, lower(c.contact_type)||'s' as type,
+                   c.stage, coalesce(c.priority,'UNSPECIFIED') as priority,
+                   coalesce(c.lead_source,'UNKNOWN') as source,
+                   coalesce(u.full_name,'Unassigned') as owner, coalesce(nullif(c.city,''),'Unknown') as city,
+                   coalesce(nullif(c.state,''),'Unknown') as state,
+                   current_date - c.created_at::date as age, c.updated_at as updated,
+                   case when tasks.due < current_date then 'Overdue'
+                        when tasks.due = current_date then 'Due today'
+                        when tasks.due > current_date then 'Upcoming' else 'No next task' end as followup
+            from contacts c left join users u on u.id=c.assigned_to_user_id
+            left join lateral (select min(t.due_date) due from crm_tasks t
+                               where t.contact_id=c.id and t.status='OPEN') tasks on true
+            where c.status='ACTIVE' and c.stage<>'ACTIVE_CLIENT'
+              and c.created_at >= current_date - 359 and c.created_at < current_date + 1
+            order by c.updated_at desc,c.id desc
+            """);
+    }
+
     public record Slicers(LocalDate dateFrom,LocalDate dateTo,String city,String state,String board,
                           Long franchiseeId,com.makebot.crm.contact.ContactStatus status,
                           String franchiseTier,String grade,String coverage) {}
@@ -195,3 +215,4 @@ public class AnalyticsService {
         return Map.of("content",content,"totalElements",total,"page",page,"size",size,"totalPages",(total+size-1)/size);
     }
 }
+

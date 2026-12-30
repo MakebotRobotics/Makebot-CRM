@@ -1,0 +1,284 @@
+<div class="toolbar">
+  <button class="switch" (click)="overview.set(!overview())">
+    {{ overview() ? 'Leads dashboard' : 'Contact overview' }}
+  </button>
+</div>
+@if (overview()) {
+  <app-contact-overview />
+} @else {
+  <div class="lead-head">
+    <div>
+      <h1>Leads dashboard</h1>
+      <small>Active pipeline contacts · Created in the last {{ days() }} days</small>
+    </div>
+    @if (auth.user()?.role !== 'VIEWER') {
+      <a mat-flat-button routerLink="/add">+ Add record</a>
+    }
+  </div>
+  @if (error()) {
+    <p role="alert">{{ error() }} <button (click)="load()">Retry</button></p>
+  } @else if (loading()) {
+    <p role="status">Loading lead metrics…</p>
+  } @else {
+    <div class="filters">
+      <label
+        >Created
+        <select [value]="days()" (change)="days.set(+$any($event.target).value); focus.set(null)">
+          @for (n of [30, 60, 90, 180]; track n) {
+            <option [value]="n" [selected]="days() === n">Last {{ n }} days</option>
+          }
+        </select></label
+      >
+      @for (k of dimensions; track k) {
+        @if (more() || (k !== 'state' && k !== 'type')) {
+          <label
+            >{{ k | titlecase }}
+            <select [attr.aria-label]="k" (change)="filter(k, $any($event.target).value)">
+              <option value="" [selected]="!filters()[k]">All</option>
+              @for (v of choices()[k]; track v) {
+                <option [value]="v" [selected]="filters()[k] === v">
+                  {{ label(v) | titlecase }}
+                </option>
+              }
+            </select></label
+          >
+        }
+      }
+      <button (click)="more.set(!more())">
+        {{ more() ? 'Fewer filters' : 'More filters' }}</button><button (click)="reset()">
+        Reset
+      </button>
+    </div>
+    <div class="chips">
+      @for (k of dimensions; track k) {
+        @if (filters()[k]; as v) {
+          <button (click)="filter(k, '')">
+            {{ k | titlecase }} · {{ label(v) | titlecase }} ×
+          </button>
+        }
+      }
+      @if (focus(); as f) {
+        <button (click)="focus.set(null)">{{ f.label }} ×</button>
+      }
+    </div>
+    <div class="kpis">
+      @for (
+        k of [
+          ['New leads', rows().length, 'Created in period'],
+          ['Open leads', active().length, 'In progress'],
+          ['Won', wins(), 'Enrolled or partnered'],
+          ['Win rate', winRate(), 'Won / leads created'],
+          ['Overdue', overdue(), 'Leads with overdue tasks'],
+        ];
+        track k[0]
+      ) {
+        <button class="card kpi" (click)="inspect('' + k[0])">
+          <span>{{ k[0] }}</span
+          ><strong>{{ k[1] }}</strong
+          ><small>{{ k[2] }}</small>
+        </button>
+      }
+    </div>
+    @if (!rows().length) {
+      <p class="card" role="status">
+        No leads match these filters. <button (click)="reset()">Clear filters</button>
+      </p>
+    }
+    <div class="charts">
+      <section class="card">
+        <h2>Lead volume</h2>
+        <small>Weekly · Teal bars this period · Blue line previous period</small>
+        <div class="volume">
+          @for (v of volume(); track v.lo) {
+            <button
+              [style.height.%]="percent(v.n, peak())"
+              [attr.aria-label]="v.label + ' · ' + v.n + ' leads'"
+              [title]="v.label + ' · ' + v.n + ' leads · ' + v.previous + ' previous'"
+              (click)="range('Week of ' + v.label, v.lo, v.hi - 1)"
+            ></button>
+          }
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <polyline
+              [attr.points]="trend()"
+              fill="none"
+              stroke="#4b79bd"
+              stroke-width="2"
+              stroke-dasharray="4 3"
+              vector-effect="non-scaling-stroke"
+            />
+          </svg>
+        </div>
+        <div class="legend">
+          <span>{{ volume()[0].label }}</span
+          ><span>{{ volume()[volume().length - 1].label }}</span>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Open pipeline</h2>
+        @for (s of pipeline(); track s.name) {
+          <button class="bar" (click)="breakdown('stage', s.name)">
+            <span>{{ label(s.name) | titlecase }}</span
+            ><i
+              ><b
+                [style.width.%]="percent(s.n, max(pipeline()))"
+                [style.background]="s.color"
+              ></b></i
+            ><strong>{{ s.n }}</strong
+            ><small>{{ percent(s.n, active().length) }}%</small>
+          </button>
+        }
+      </section>
+      <section class="card">
+        <div class="lead-head">
+          <h2>Lead sources</h2>
+          <button (click)="rate.set(!rate())">{{ rate() ? 'Win rate' : 'Volume' }} ⇄</button>
+        </div>
+        @for (s of sources(); track s.name) {
+          <button class="bar" (click)="breakdown('source', s.name)">
+            <span>{{ label(s.name) | titlecase }}</span
+            ><i><b [style.width.%]="rate() ? s.rate : percent(s.n, max(sources()))"></b></i
+            ><strong>{{ rate() ? s.rate + '%' : s.n }}</strong
+            ><small>{{ rate() ? 'of ' + s.n : percent(s.n, rows().length) + '%' }}</small>
+          </button>
+        } @empty {
+          <p>No lead sources in this selection.</p>
+        }
+      </section>
+      <section class="card">
+        <h2>Priority breakdown</h2>
+        <div class="priorities">
+          <div class="ring" [style.background]="ring()">
+            <div>
+              <strong>{{ active().length | number }}</strong
+              ><small>Open leads</small>
+            </div>
+          </div>
+          <div>
+            @for (p of priorities(); track p.name) {
+              <button class="priority" (click)="breakdown('priority', p.name, true)">
+                <i [style.background]="p.color"></i>{{ label(p.name) | titlecase }} <b>{{ p.n }}</b>
+              </button>
+            }
+          </div>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Age of open leads</h2>
+        <div class="keys">
+          @for (s of stages; track s; let i = $index) {
+            <span><i [style.background]="stageColors[i]"></i>{{ label(s) | titlecase }}</span>
+          }
+        </div>
+        @for (a of ages(); track a.lo) {
+          <button class="bar stack" (click)="range(a.label, a.lo, a.hi, true)">
+            <span>{{ a.label }}</span
+            ><i>
+              @for (n of a.counts; track $index) {
+                <b
+                  [style.background]="stageColors[$index]"
+                  [style.width.%]="percent(n, max(ages()))"
+                ></b>
+              }</i
+            ><strong>{{ a.n }}</strong>
+          </button>
+        }
+      </section>
+      <section class="card">
+        <h2>Follow-ups by owner</h2>
+        <div class="keys">
+          @for (t of taskNames; track t) {
+            <span><i [style.background]="taskColors[$index]"></i>{{ t }}</span>
+          }
+        </div>
+        <div class="owners">
+          @for (o of owners(); track o.name) {
+            <div class="bar stack">
+              <button (click)="breakdown('owner', o.name, true)">{{ o.name }}</button
+              ><i>
+                @for (n of o.counts; track $index) {
+                  @if (n) {
+                    <button
+                      [title]="taskNames[$index] + ' · ' + n"
+                      [style.background]="taskColors[$index]"
+                      [style.width.%]="percent(n, max(owners()))"
+                      (click)="task(o.name, taskNames[$index])"
+                    ></button>
+                  }
+                }</i
+              ><strong>{{ o.n }}</strong>
+            </div>
+          } @empty {
+            <p>No open leads in this selection.</p>
+          }
+        </div>
+      </section>
+    </div>
+    <section class="card">
+      <div class="lead-head">
+        <h2>Leads needing attention</h2>
+        <a routerLink="/directory">Directory →</a>
+      </div>
+      <div class="tabs">
+        @for (t of tabs; track t) {
+          <button [attr.aria-pressed]="tab() === t" (click)="tab.set(t); limit.set(10)">
+            {{ t }}
+          </button>
+        }
+      </div>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              @for (h of ['Lead', 'Stage', 'Owner', 'Source', 'Priority', 'Follow-up']; track h) {
+                <th>{{ h }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of attention().slice(0, limit()); track r.id) {
+              <tr>
+                <td>
+                  <button class="name" (click)="selection.set(r); drawer.showModal()">
+                    {{ r.name }}</button
+                  ><small>{{ r.city }} · {{ r.type | titlecase }}</small>
+                </td>
+                <td>
+                  <span class="pill" [attr.data-stage]="r.stage">{{
+                    label(r.stage) | titlecase
+                  }}</span>
+                </td>
+                <td>{{ r.owner }}</td>
+                <td>{{ label(r.source) | titlecase }}</td>
+                <td>
+                  <span class="rank" [style.--rank]="priorityColors[r.priority]">{{
+                    label(r.priority) | titlecase
+                  }}</span>
+                </td>
+                <td [class.late]="r.followup === taskNames[0]">{{ r.followup }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6">No matching leads.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (attention().length > limit()) {
+        <button (click)="limit.set(limit() + 25)">
+          Show more · {{ attention().length }} matches
+        </button>
+      }
+    </section>
+    <dialog #drawer (close)="selection.set(null)">
+      @if (selection(); as r) {
+        <button autofocus (click)="drawer.close()">Close preview ×</button>
+        <h2>{{ r.name }}</h2>
+        <span class="pill">{{ label(r.stage) | titlecase }}</span>
+        <p>{{ r.city }} · {{ r.owner }}</p>
+        <p>{{ label(r.priority) | titlecase }} priority · {{ r.followup }}</p>
+        <a mat-flat-button [routerLink]="['/profile', r.type, r.id]">Open full profile</a>
+      }
+    </dialog>
+  }
+}

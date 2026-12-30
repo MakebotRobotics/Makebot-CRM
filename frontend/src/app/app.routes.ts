@@ -64,7 +64,7 @@ export const routes: Routes = [
           path: item.path,
           loadComponent:
             item.path === 'dashboard'
-              ? () => import('./features/dashboard/dashboard').then((m) => m.Dashboard)
+              ? () => import('./features/dashboard/leads-dashboard').then((m) => m.LeadsDashboard)
               : item.path === 'add'
                 ? () => import('./features/add/add').then((m) => m.AddRecord)
                 : () => import('./shared/components').then((m) => m.ComingSoon),
@@ -76,3 +76,4 @@ export const routes: Routes = [
   },
   { path: '**', redirectTo: 'dashboard' },
 ];
+

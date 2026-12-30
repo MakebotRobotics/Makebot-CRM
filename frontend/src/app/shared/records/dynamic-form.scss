@@ -32,13 +32,13 @@ select {
   width: 100%;
   background: white;
   color: #192d48;
-  border: 1px solid #adbbcd;
+  border: 1px solid #c8d4df;
   border-radius: 8px;
-  font: inherit;
-  padding: 12px;
+  font: 400 14px/1.5 "Segoe UI", Arial, sans-serif;
+  padding: 10px 12px;
 }
 :is(input, textarea, select):focus {
-  outline: 2px solid #1967cb;
+  outline: 2px solid var(--crm-teal);
 }
 .ng-invalid.ng-touched {
   border-color: #af2435;

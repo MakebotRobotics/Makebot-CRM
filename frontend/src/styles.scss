@@ -166,3 +166,24 @@ time,
     grid-template-columns: 1fr;
   }
 }
+
+:root {
+  --crm-teal: #087e70;
+  --crm-ink: #17283d;
+  --crm-line: #dfe5eb;
+  --mat-sys-primary: #087e70;
+  --mat-sys-surface: #fff;
+}
+body { font-family: "Segoe UI", Arial, sans-serif; color: var(--crm-ink); }
+mat-sidenav-container.mat-drawer-container { background: #f4f6f9; }
+mat-sidenav.mat-drawer { width: 205px; background: #11263b; }
+.brand { padding: 24px 20px; }
+.brand small { color: #69dbc5; }
+app-sidebar nav .current, app-sidebar nav a:hover { background: #244558; }
+app-sidebar nav .current { box-shadow: inset 3px 0 #50d8ba; }
+app-sidebar nav a { font-size: 14px; }
+main { padding: clamp(16px, 2.3vw, 34px); }
+main h1 { font-size: clamp(24px, 2vw, 30px); font-weight: 650; }
+main h2 { font-size: 18px; font-weight: 630; }
+main .card { border-color: var(--crm-line); border-radius: 11px; }
+:focus-visible { outline: 3px solid #168a7c; outline-offset: 2px; }
